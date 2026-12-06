@@ -29633,6 +29633,9 @@ function invBuildDashboardHTML(branch){
 function invShiftCardHTML(branch, shift){
   const today = todayISO();
   const s = invFindShift(branch, today, shift);
+  // Foodics' product report can't split the day by shift, so the whole day's
+  // product mix is entered once, on the evening shift (see invRenderProductMix).
+  const hasMix = shift === 'evening';
   let body, actions;
   if (!s){
     body = `<div class="text-sm text-slate-500">${escapeHTML(t('fl_not_started'))}</div>`;
@@ -29642,15 +29645,15 @@ function invShiftCardHTML(branch, shift){
     body = `<div class="text-sm text-slate-600">${escapeHTML(t('fl_opened_by'))}<span class="font-medium text-slate-800">${escapeHTML(s.openedByName||'—')}</span></div>
             <div class="text-xs text-slate-400 mt-0.5">${s.counts.filter(c=>c.openingQty!=null).length} items have an opening count</div>`;
     actions = `<button onclick="invGoEntry('${shift}','close')" class="btn btn-primary btn-sm">${escapeHTML(t('fl_close_shift'))}</button>
-               <button onclick="invGoMix('${shift}')" class="btn btn-ghost btn-sm">${escapeHTML(t('fl_product_mix'))}</button>
+               ${hasMix ? `<button onclick="invGoMix('${shift}')" class="btn btn-ghost btn-sm">${escapeHTML(t('fl_product_mix'))}</button>` : ''}
                <button onclick="invGoEntry('${shift}','open')" class="btn btn-ghost btn-sm">${escapeHTML(t('fl_edit_opening'))}</button>`;
   } else {
     const consumed = Math.round(s.counts.reduce((a,c)=>a+invConsumed(c),0)*100)/100;
     const mixN = (s.drinkSales||[]).filter(x=>x.qtySold>0).length + (s.counts||[]).filter(c=>c.foodicsQty!=null).length;
     body = `<div class="text-sm text-slate-600">${escapeHTML(t('fl_closed_by'))}<span class="font-medium text-slate-800">${escapeHTML(s.closedByName||'—')}</span></div>
-            <div class="flex gap-4 mt-1 text-xs"><span class="text-slate-500">${escapeHTML(t('fl_product_mix'))}<span class="font-semibold text-slate-800">${mixN||'—'}</span></span><span class="text-slate-500">${escapeHTML(t('fl_consumed'))}<span class="font-semibold text-slate-800">${consumed}</span></span></div>`;
-    actions = `<button onclick="invGoMix('${shift}')" class="btn btn-primary btn-sm">${escapeHTML(t('fl_product_mix'))}</button>
-               <button onclick="invGoEntry('${shift}','close')" class="btn btn-ghost btn-sm">${escapeHTML(t('fl_view_edit_closing'))}</button>`;
+            <div class="flex gap-4 mt-1 text-xs">${hasMix ? `<span class="text-slate-500">${escapeHTML(t('fl_product_mix'))}<span class="font-semibold text-slate-800">${mixN||'—'}</span></span>` : ''}<span class="text-slate-500">${escapeHTML(t('fl_consumed'))}<span class="font-semibold text-slate-800">${consumed}</span></span></div>`;
+    actions = `${hasMix ? `<button onclick="invGoMix('${shift}')" class="btn btn-primary btn-sm">${escapeHTML(t('fl_product_mix'))}</button>` : ''}
+               <button onclick="invGoEntry('${shift}','close')" class="btn ${hasMix ? 'btn-ghost' : 'btn-primary'} btn-sm">${escapeHTML(t('fl_view_edit_closing'))}</button>`;
   }
   return `<div class="bg-white rounded-2xl shadow-card p-5">
     <div class="flex items-center justify-between mb-2">
@@ -29680,7 +29683,7 @@ function invRenderBoard(branch){
 
 /* ---- shift entry form (open = opening stock; close = closing + received + Foodics) ---- */
 function invGoEntry(shift, mode){ const s=invUIState(); s.shift=shift; s.entryMode=mode; s.view='entry'; render(); }
-function invGoMix(shift){ const s=invUIState(); s.shift=shift; s.view='mix'; render(); }
+function invGoMix(){ const s=invUIState(); s.shift='evening'; s.view='mix'; render(); }
 function invGoBack(){ const s=invUIState(); s.view='board'; render(); }
 function invRenderEntry(branch){
   const s = invUIState();
@@ -30024,34 +30027,30 @@ function invMorningMix(branch, dateISO){
   return { drinks, items, any: Object.keys(drinks).length + Object.keys(items).length > 0 };
 }
 function invRenderProductMix(branch){
-  const s = invUIState();
   const today = todayISO();
-  const shift = s.shift;
+  const shift = 'evening'; // the whole day's mix lives on the evening shift
   const existing = invFindShift(branch, today, shift);
   const drinkSold = {}; (existing && existing.drinkSales ? existing.drinkSales : []).forEach(d=>{ drinkSold[d.drinkId] = d.qtySold; });
   const itemSold  = {}; (existing && existing.counts ? existing.counts : []).forEach(c=>{ if (c.foodicsQty!=null) itemSold[c.itemId] = c.foodicsQty; });
-  // Evening: show (and edit) the day total, i.e. saved evening + morning.
-  const isEve = shift === 'evening';
-  const morn = isEve ? invMorningMix(branch, today) : { drinks:{}, items:{}, any:false };
-  if (isEve){
-    Object.keys(drinkSold).forEach(k=>{ drinkSold[k] += morn.drinks[k] || 0; });
-    Object.keys(itemSold).forEach(k=>{ itemSold[k] += morn.items[k] || 0; });
-  }
-  const mornHint = v => isEve && v ? ` <span class="text-[11px] text-amber-700">· morning ${escapeHTML(String(v))}</span>` : '';
-  const numRow = (id, name, hint, val, mv) => `
+  // A morning mix saved before the switch to evening-only entry is folded into
+  // the day total shown here; saving moves it onto the evening (invSaveProductMix).
+  const morn = invMorningMix(branch, today);
+  Object.keys(morn.drinks).forEach(k=>{ drinkSold[k] = (drinkSold[k] || 0) + morn.drinks[k]; });
+  Object.keys(morn.items).forEach(k=>{ itemSold[k] = (itemSold[k] || 0) + morn.items[k]; });
+  const numRow = (id, name, hint, val) => `
     <div class="flex items-center justify-between gap-2 py-2 border-b border-slate-50">
-      <div class="text-sm text-slate-800 min-w-0">${escapeHTML(name)}${hint?` <span class="text-[11px] text-slate-400">${escapeHTML(hint)}</span>`:''}${mornHint(mv)}</div>
+      <div class="text-sm text-slate-800 min-w-0">${escapeHTML(name)}${hint?` <span class="text-[11px] text-slate-400">${escapeHTML(hint)}</span>`:''}</div>
       <div class="w-24 shrink-0"><input id="${id}" type="number" inputmode="numeric" step="any" min="0" value="${val!=null?val:''}" class="input w-full text-right py-2" placeholder="0"></div>
     </div>`;
   const drinkSection = INV_DRINK_SERVES.map(sv=>{
     const ds = invDrinksByServe(sv.key);
     if (!ds.length) return '';
-    return `<div class="mb-4"><div class="text-[11px] uppercase tracking-[0.15em] text-brand-700 font-semibold mb-1">${escapeHTML(sv.label)}</div>${ds.map(d=>numRow('pm-drink-'+d.id, d.name, d.gramsPer+'g', drinkSold[d.id], morn.drinks[d.id])).join('')}</div>`;
+    return `<div class="mb-4"><div class="text-[11px] uppercase tracking-[0.15em] text-brand-700 font-semibold mb-1">${escapeHTML(sv.label)}</div>${ds.map(d=>numRow('pm-drink-'+d.id, d.name, d.gramsPer+'g', drinkSold[d.id])).join('')}</div>`;
   }).join('');
   const itemSections = INV_MIX_ITEM_CATS.map(cat=>{
     const its = invActiveItems().filter(i=>i.category===cat.key);
     if (!its.length) return '';
-    return `<div class="mb-4"><div class="text-[11px] uppercase tracking-[0.15em] text-brand-700 font-semibold mb-1">${escapeHTML(cat.label)}</div>${its.map(it=>numRow('pm-item-'+it.id, it.name, it.unit, itemSold[it.id], morn.items[it.id])).join('')}</div>`;
+    return `<div class="mb-4"><div class="text-[11px] uppercase tracking-[0.15em] text-brand-700 font-semibold mb-1">${escapeHTML(cat.label)}</div>${its.map(it=>numRow('pm-item-'+it.id, it.name, it.unit, itemSold[it.id])).join('')}</div>`;
   }).join('');
   const actor = invActor();
   return `
@@ -30060,7 +30059,7 @@ function invRenderProductMix(branch){
       <div class="bg-white rounded-2xl shadow-card p-5">
         <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
           <div>
-            <div class="font-display text-xl font-semibold text-slate-900">Product mix · ${invShiftLabel(shift)} shift</div>
+            <div class="font-display text-xl font-semibold text-slate-900">Product mix · whole day</div>
             <div class="text-xs text-slate-500">${escapeHTML(branch)} · ${escapeHTML(invDayLabel(today))} · ${escapeHTML(actor.name)}</div>
           </div>
           <div class="flex items-center gap-1">
@@ -30070,31 +30069,21 @@ function invRenderProductMix(branch){
           </div>
         </div>
         <div class="bg-brand-50 border border-brand-200 rounded-2xl p-3 mb-4 text-xs text-slate-600">Enter quantities sold per product from the Foodics report. Espresso drinks roll into espresso usage; V60 / sweets / retail are counted per item. Feeds the variance dashboard.</div>
-        ${isEve ? `<div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 mb-4 text-xs text-amber-900"><b>Enter the Foodics numbers exactly as the report shows — the whole day.</b> ${morn.any ? `The morning shift's numbers (shown next to each product) are taken off automatically, so only the evening's sales are saved.` : `No morning product mix is saved for today, so everything entered here counts as evening sales. If the morning shift sold anything, save their product mix first.`}</div>` : ''}
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 mb-4 text-xs text-amber-900"><b>Entered once a day, by the evening shift.</b> Foodics' report doesn't split morning and evening, so enter its numbers exactly as the report shows — the whole day's sales.</div>
         ${drinkSection}
         ${itemSections}
         <div class="flex gap-2 mt-5 sticky bottom-0 bg-white pt-3">
-          <button onclick="invSaveProductMix('${escapeHTML(branch)}','${shift}')" class="btn btn-primary flex-1 py-3 text-base">${escapeHTML(t('fl_save_product_mix'))}</button>
+          <button onclick="invSaveProductMix('${escapeHTML(branch)}')" class="btn btn-primary flex-1 py-3 text-base">${escapeHTML(t('fl_save_product_mix'))}</button>
         </div>
       </div>
     </div>`;
 }
-async function invSaveProductMix(branch, shift){
+async function invSaveProductMix(branch){
   const today = todayISO();
   const actor = invActor();
   const nowISO = new Date().toISOString();
-  // Evening: the inputs hold the Foodics day total — keep only what's above
-  // the morning's saved numbers. A day total below the morning's is a typo
-  // (or a wrong report), so ask before flooring it at 0.
-  const morn = shift === 'evening' ? invMorningMix(branch, today) : null;
-  const shiftQty = (v, mv) => (v==null || !morn) ? v : Math.max(0, Math.round((v - (mv || 0)) * 1000) / 1000);
-  if (morn){
-    const low = [
-      ...invActiveDrinks().map(d=>({ name:d.name, v:invNum('pm-drink-'+d.id), mv:morn.drinks[d.id] })),
-      ...invMixItems().map(it=>({ name:it.name, v:invNum('pm-item-'+it.id), mv:morn.items[it.id] })),
-    ].filter(x=>x.v!=null && x.mv && x.v < x.mv);
-    if (low.length && !confirm(`These are lower than what the morning shift already saved — the Foodics report should show the whole day:\n\n${low.map(x=>`• ${x.name}: entered ${x.v}, morning ${x.mv}`).join('\n')}\n\nSave anyway? Those products will count as 0 for the evening.`)) return;
-  }
+  // The inputs hold the Foodics day total, saved as-is on the evening shift.
+  const shift = 'evening';
   let existing = invFindShift(branch, today, shift);
   let shiftId = existing ? existing.id : null;
   if (!shiftId){
@@ -30106,17 +30095,24 @@ async function invSaveProductMix(branch, shift){
     shiftId = shiftRow.id;
   }
   // Espresso drink sales → replace this shift's rows.
-  const drinkRows = invActiveDrinks().map(d=>({ shift_id:shiftId, drink_id:d.id, qty_sold: shiftQty(invNum('pm-drink-'+d.id), morn && morn.drinks[d.id]) })).filter(r=>r.qty_sold!=null);
+  const drinkRows = invActiveDrinks().map(d=>({ shift_id:shiftId, drink_id:d.id, qty_sold: invNum('pm-drink-'+d.id) })).filter(r=>r.qty_sold!=null);
   await sb.from('inventory_drink_sales').delete().eq('shift_id', shiftId);
   if (drinkRows.length){
     const { error } = await sb.from('inventory_drink_sales').insert(drinkRows);
     if (error){ toast(t('fl_saved_drinks_failed') + error.message, 'error'); }
   }
   // Item sales → foodics_qty on the shift count (preserves opening/closing).
-  const itemRows = invMixItems().map(it=>{ const v = shiftQty(invNum('pm-item-'+it.id), morn && morn.items[it.id]); return v==null ? null : { shift_id:shiftId, item_id:it.id, foodics_qty:v }; }).filter(Boolean);
+  const itemRows = invMixItems().map(it=>{ const v = invNum('pm-item-'+it.id); return v==null ? null : { shift_id:shiftId, item_id:it.id, foodics_qty:v }; }).filter(Boolean);
   if (itemRows.length){
     const { error } = await sb.from('inventory_shift_counts').upsert(itemRows, { onConflict:'shift_id,item_id' });
     if (error){ toast(t('fl_saved_items_failed') + error.message, 'error'); }
+  }
+  // A morning mix saved before evening-only entry is now part of the day total
+  // above — clear it so the day isn't counted twice.
+  const mornShift = invFindShift(branch, today, 'morning');
+  if (mornShift && invMorningMix(branch, today).any){
+    await sb.from('inventory_drink_sales').delete().eq('shift_id', mornShift.id);
+    await sb.from('inventory_shift_counts').update({ foodics_qty:null }).eq('shift_id', mornShift.id).not('foodics_qty', 'is', null);
   }
   toast(t('fl_product_mix_saved'), 'success');
   const s = invUIState(); s.view = 'board';
@@ -30141,7 +30137,7 @@ function invPrintProductMix(branch, shift){
   }).join('');
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Product Mix</title>
     <style>body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#1e293b;padding:24px;}h1{font-size:20px;margin:0 0 2px;}.sub{color:#64748b;font-size:12px;margin-bottom:8px;}h3{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:#871e2d;margin:16px 0 4px;}table{width:100%;border-collapse:collapse;}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e2e8f0;font-size:13px;}.r{text-align:right;width:90px;}th{font-size:10px;text-transform:uppercase;color:#94a3b8;}</style></head>
-    <body><h1>Product Mix — ${escapeHTML(branch)}</h1><div class="sub">${invShiftLabel(shift)} shift · ${escapeHTML(invDayLabel(today))} · quantities sold per Foodics</div>
+    <body><h1>Product Mix — ${escapeHTML(branch)}</h1><div class="sub">Whole day · ${escapeHTML(invDayLabel(today))} · quantities sold per Foodics</div>
     ${drinkSecs}${itemSecs}</body></html>`;
   openPrintWindow(html);
 }
