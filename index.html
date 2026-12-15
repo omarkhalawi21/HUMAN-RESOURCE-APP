@@ -1280,6 +1280,7 @@ function emptyState() {
     suppliers: [],          // [{ id, name, contactName, phone, email, notes, createdBy, createdAt, updatedAt }]
     inventoryMovements: [], // [{ id, itemId, qtyDelta, type, branch, occurredAt, notes, recordedBy, createdAt }]
     maintenance: [],        // [{ id, title, description, branch, location, asset, assetId, priority, status, reportedBy, assignedTo, resolution, resolvedAt, photoMime, photoSize, photoDataUrl, createdAt, updatedAt }]
+    leaveGrants: [],        // annual-leave grants (block 122): [{ id, employeeId, kind, grantedOn, expiresOn, days, remaining, expired }]
     purchaseRequests: [],   // branch purchase requests (block 109): [{ id, item, description, branch, quantity, priority, status, neededBy, estCost, supplier, actualCost, receivedQty, receivedNotes, requestedBy, orderedBy, orderedAt, receivedBy, receivedAt, notes, createdAt, updatedAt }] — Requested → Ordered → Received
     maintenanceDuties: [],  // recurring assignable duties (block 103): [{ id, title, description, assignedTo, department, recurrence, startDate, recurrenceUntil, active, createdBy, createdAt }]
     maintenanceDutyLogs: [],// per-occurrence completion records: [{ id, dutyId, occurrenceDate, completedAt, completedBy, note, photoDataUrl, photoMime, photoSize }]
@@ -1927,6 +1928,10 @@ function mapEmployeeFromDb(r) {
     avatarColor: r.avatar_color || '#871e2d',
     photo: r.photo,
     leave_annual: r.leave_annual, leave_sick: r.leave_sick, leave_personal: r.leave_personal,
+    // Contract length drives annual-leave grants (block 122). null = column
+    // not there yet (SQL not run), so employeeToDb leaves it out.
+    contractYears: r.contract_years == null ? null : (Number(r.contract_years) === 2 ? 2 : 1),
+    leaveGrantsSince: r.leave_grants_since || null,
     consentAt:      r.consent_at,
     consentVersion: r.consent_version,
     consentGps:     r.consent_gps,
@@ -1950,6 +1955,8 @@ function employeeToDb(e) {
     // (the column would otherwise not exist). Owner saves require the column,
     // which ships in the same block that adds the 'owner' role.
     ...(sysRole === 'owner' ? { allowed_pages: Array.isArray(e.allowedPages) ? e.allowedPages : [] } : {}),
+    // Only sent once block 122 has added the column (contractYears is null before).
+    ...(e.contractYears != null ? { contract_years: Number(e.contractYears) === 2 ? 2 : 1 } : {}),
     // Validate avatarColor on write — stored XSS defence-in-depth.
     avatar_color: safeAvatarColor(e.avatarColor), photo: e.photo,
   };
@@ -1980,6 +1987,68 @@ function branchToDb(b) {
     is_head_office: !!b.isHeadOffice,
   };
 }
+function mapLeaveGrantFromDb(r) {
+  return {
+    id: r.id, employeeId: r.employee_id, kind: r.kind,
+    grantedOn: r.granted_on, expiresOn: r.expires_on,
+    days: Number(r.days) || 0, remaining: Number(r.remaining) || 0, expired: Number(r.expired) || 0,
+  };
+}
+
+/* ---- Annual leave automation (SQL block 122) ----
+   Days arrive as grants: 1-year contract = 21 days every hire anniversary,
+   2-year contract = 42 days every 2nd anniversary. Each grant expires 2
+   years after it is given; leave is taken from the oldest grant first.
+   The database does the work (apply_annual_leave_grants, run on load and
+   daily); these helpers only describe it on screen. */
+const ANNUAL_DAYS_PER_YEAR = 21;
+function addYearsISO(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y + n, m - 1, d));
+  if (dt.getUTCMonth() !== m - 1) dt.setUTCDate(0); // 29 Feb → 28 Feb
+  return dt.toISOString().slice(0, 10);
+}
+function annualLeaveInfo(e) {
+  if (!e) return null;
+  const cy = e.contractYears === 2 ? 2 : 1;
+  const today = todayISO();
+  let next = null;
+  if (e.hireDate) {
+    const since = e.leaveGrantsSince || e.hireDate;
+    for (let k = 1; k < 100; k++) {
+      const d = addYearsISO(e.hireDate, k * cy);
+      if (d > today && d > since) { next = d; break; }
+    }
+  }
+  const live = (state.leaveGrants || [])
+    .filter(g => g.employeeId === e.id && g.remaining > 0 && g.expiresOn > today)
+    .sort((a, b) => a.expiresOn.localeCompare(b.expiresOn));
+  return {
+    contractYears: cy,
+    perGrant: ANNUAL_DAYS_PER_YEAR * cy,
+    nextDate: next,
+    expiring: live[0] ? { days: +live[0].remaining.toFixed(2), date: live[0].expiresOn } : null,
+  };
+}
+// True once block 122 has added employees.contract_years.
+const hasContractCol = () => (state.employees || []).some(x => x.contractYears != null);
+// After an approval/cancellation the trigger moved days between grants —
+// re-read this employee's grants so the expiry hint stays right.
+async function refreshLeaveGrants(employeeId) {
+  const { data, error } = await sb.from('leave_grants').select('*').eq('employee_id', employeeId).order('granted_on');
+  if (error) return;
+  state.leaveGrants = (state.leaveGrants || []).filter(g => g.employeeId !== employeeId).concat((data || []).map(mapLeaveGrantFromDb));
+}
+// One line under an annual balance: next grant + oldest days' expiry.
+function annualLeaveHintHTML(e) {
+  const info = annualLeaveInfo(e);
+  if (!info || e.contractYears == null) return '';
+  const parts = [`${info.contractYears}-year contract`];
+  if (info.nextDate) parts.push(`+${info.perGrant} days on ${fmtDate(info.nextDate)}`);
+  if (info.expiring) parts.push(`${info.expiring.days} day${info.expiring.days === 1 ? '' : 's'} expire ${fmtDate(info.expiring.date)}`);
+  return `<div class="text-[11px] text-slate-500 mt-1">${parts.map(escapeHTML).join(' · ')}</div>`;
+}
+
 function mapLeaveFromDb(r) {
   return {
     id: r.id, employeeId: r.employee_id, type: r.leave_type,
@@ -2955,6 +3024,7 @@ async function loadBranchDeviceData() {
   }));
 }
 
+let _leaveGrantsApplied = false;
 async function loadAll() {
   isLoadingData = true;
   try {
@@ -2972,6 +3042,14 @@ async function loadAll() {
         return; // finally{} still resets isLoadingData
       }
     }
+    // Annual leave (block 122): add any anniversary grants that fell due and
+    // expire old ones BEFORE employees load, so balances are current. Once per
+    // session; idempotent server-side, and harmless if block 122 isn't run yet.
+    if (!_leaveGrantsApplied) {
+      _leaveGrantsApplied = true;
+      const { error: lgErr } = await sb.rpc('apply_annual_leave_grants');
+      if (lgErr) console.warn('apply_annual_leave_grants:', lgErr.message);
+    }
     const attendanceCutoff = new Date(Date.now() - ATTENDANCE_BULK_LOAD_DAYS*86400000).toISOString().slice(0,10);
     // Cross-branch alerts card: short week lookbacks (latest per
     // item/branch is derived in JS). Bounded — weeks × 3 branches ×
@@ -2979,7 +3057,7 @@ async function loadAll() {
     const alertWeeklyCutoff = new Date(Date.now() - 28*86400000).toISOString().slice(0,10);
     const alertExpiryCutoff = new Date(Date.now() - 56*86400000).toISOString().slice(0,10);
     const [companyR, employeesR, attendanceR, leaveR, payrollR, branchesR,
-           warningsR, advancesR, certificatesR, archiveR, receiptsR, inventoryR, maintenanceR, extrasR, movementsR, suppliersR, assetsR, dailyCountItemsR, dailyCountsTodayR, incomingTransfersR, weeklyCountItemsR, expiryCheckItemsR, alertWeeklyR, alertExpiryR, bakeryProductsR, bakeryIngredientsR, holidaysR, deductionsR, tasksR, checklistsR, todoListsR, applicationsR, leaveTravelR, inventoryDrinksR, inventoryOwnersR, signedDocumentsR, roastBatchesR, b2bInvoicesR, taskGroupsR, taskBoardsR, mktProjectsR, mktBoardsR, mktListsR, mktItemsR, mktItemMembersR, mktAttachmentsR, mktBudgetR, mktExpensesR, meetingsR, maintenanceDutiesR, maintenanceDutyLogsR, marketingCompletionsR, purchaseRequestsR] = await Promise.all([
+           warningsR, advancesR, certificatesR, archiveR, receiptsR, inventoryR, maintenanceR, extrasR, movementsR, suppliersR, assetsR, dailyCountItemsR, dailyCountsTodayR, incomingTransfersR, weeklyCountItemsR, expiryCheckItemsR, alertWeeklyR, alertExpiryR, bakeryProductsR, bakeryIngredientsR, holidaysR, deductionsR, tasksR, checklistsR, todoListsR, applicationsR, leaveTravelR, inventoryDrinksR, inventoryOwnersR, signedDocumentsR, roastBatchesR, b2bInvoicesR, taskGroupsR, taskBoardsR, mktProjectsR, mktBoardsR, mktListsR, mktItemsR, mktItemMembersR, mktAttachmentsR, mktBudgetR, mktExpensesR, meetingsR, maintenanceDutiesR, maintenanceDutyLogsR, marketingCompletionsR, purchaseRequestsR, leaveGrantsR] = await Promise.all([
       sb.from('companies').select('*').limit(1).maybeSingle(),
       sb.from('employees').select('*').order('first_name'),
       sb.from('attendance').select('*').gte('date', attendanceCutoff).order('date', { ascending: false }),
@@ -3128,6 +3206,9 @@ async function loadAll() {
       sb.from('marketing_item_completions').select('*').gte('occurrence_date', new Date(Date.now()-180*86400000).toISOString().slice(0,10)),
       // Purchase requests (block 109) — low-volume; cap recent 500.
       sb.from('purchase_requests').select('*').order('created_at', { ascending: false }).limit(500),
+      // Annual-leave grants (block 122) — a few rows per employee per year;
+      // RLS returns only your own unless admin/hr.
+      sb.from('leave_grants').select('*').order('granted_on'),
     ]);
     state.branches = (branchesR.data || []).map(mapBranchFromDb);
     if (companyR.data) {
@@ -3185,6 +3266,7 @@ async function loadAll() {
     state.maintenanceDutyLogs = (maintenanceDutyLogsR?.data || []).map(mapDutyLogFromDb);
     state.marketingCompletions = (marketingCompletionsR?.data || []).map(mapMarketingCompletionFromDb);
     state.purchaseRequests   = (purchaseRequestsR?.data || []).map(mapPurchaseFromDb);
+    state.leaveGrants        = (leaveGrantsR?.data || []).map(mapLeaveGrantFromDb);
     state.checklists   = (checklistsR.data   || []).map(mapChecklistFromDb);
     state.todoLists    = (todoListsR.data    || []).map(mapTodoListFromDb);
     state.applications = (applicationsR.data || []).map(mapApplicationFromDb);
@@ -6234,7 +6316,7 @@ function renderEmployeeProfile(empId) {
         <div class="bg-white rounded-2xl shadow-card p-5">
           <h3 class="font-display text-base font-semibold text-slate-900 mb-3">${icon('calendar','w-4 h-4 inline text-emerald-600')} Leave Balances</h3>
           <div class="space-y-3">
-            <div class="flex items-center justify-between"><span class="text-sm text-slate-700">Annual</span><span class="badge badge-blue">${balances.annual} days</span></div>
+            <div><div class="flex items-center justify-between"><span class="text-sm text-slate-700">Annual</span><span class="badge badge-blue">${balances.annual} days</span></div>${annualLeaveHintHTML(e)}</div>
           </div>
           <div class="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-500">${leaveTaken}d taken · ${leavePending} pending</div>
         </div>
@@ -6432,7 +6514,13 @@ function openEmployeeModal(id) {
         </div>
         <div><label class="label label-required">Joining date</label><input id="m-hd" class="input" type="date" required value="${escapeHTML(editing?.hireDate||todayISO())}"></div>
         <div><label class="label label-required">Monthly salary (${state.settings.currency})</label><input id="m-sa" class="input" type="number" min="0" step="100" required value="${editing?.salary||0}"></div>
-        <div class="col-span-2"><label class="label">Status</label>
+        ${hasContractCol() ? `<div><label class="label">Contract length</label>
+          <select id="m-cy" class="input">
+            <option value="1" ${editing?.contractYears !== 2 ? 'selected' : ''}>1 year · 21 days each year</option>
+            <option value="2" ${editing?.contractYears === 2 ? 'selected' : ''}>2 years · 42 days every 2 years</option>
+          </select>
+        </div>` : ''}
+        <div class="${hasContractCol() ? '' : 'col-span-2'}"><label class="label">Status</label>
           <select id="m-st" class="input">
             <option value="active" ${editing?.status==='active'?'selected':''}>Active</option>
             <option value="on_leave" ${editing?.status==='on_leave'?'selected':''}>On leave</option>
@@ -6487,6 +6575,7 @@ function openEmployeeModal(id) {
       hireDate:  $('#m-hd').value,
       salary:    Number($('#m-sa').value)||0,
       status:    $('#m-st').value,
+      contractYears: $('#m-cy') ? Number($('#m-cy').value) : (editing?.contractYears ?? null),
       // Disabled select on self-edit; preserve the original to avoid clobber.
       systemRole: (sysSel && !sysSel.disabled) ? sysSel.value : (editing?.systemRole || 'employee'),
     };
@@ -7657,7 +7746,7 @@ function renderLeave() {
 
   const balanceCards = `
     <div class="grid grid-cols-2 gap-4 mb-6">
-      ${balanceCard('Annual',   balances.annual,   21, '#611521')}
+      ${balanceCard('Annual',   balances.annual,   annualLeaveInfo(me)?.perGrant || ANNUAL_DAYS_PER_YEAR, '#611521', annualLeaveHintHTML(me))}
     </div>
   `;
   const requestBtn = `
@@ -7712,7 +7801,7 @@ function renderLeave() {
 }
 // `remaining` is days NOT yet consumed (state.leaveBalances stores remaining,
 // not used). The bar visualizes consumption — width grows as remaining shrinks.
-function balanceCard(label, remaining, total, color) {
+function balanceCard(label, remaining, total, color, hintHTML = '') {
   const used = Math.max(0, total - remaining);
   const pct  = total > 0 ? Math.min(100, (used/total)*100) : 0;
   return `
@@ -7723,6 +7812,7 @@ function balanceCard(label, remaining, total, color) {
       </div>
       <div class="text-2xl font-bold text-slate-900">${remaining} <span class="text-sm font-normal text-slate-500">days left</span></div>
       <div class="progress-bar mt-3" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${used}" aria-label="${escapeHTML(label)} leave used"><div class="progress-fill" style="width:${pct}%; background:${color}"></div></div>
+      ${hintHTML}
     </div>
   `;
 }
@@ -7789,6 +7879,7 @@ async function decideLeave(id, decision) {
       if (emp) {
         Object.assign(emp, mapEmployeeFromDb(empRow));
         state.leaveBalances[r.employeeId] = { annual: emp.leave_annual, sick: emp.leave_sick, personal: emp.leave_personal };
+        await refreshLeaveGrants(r.employeeId);
       }
     }
   }
@@ -7814,6 +7905,7 @@ async function cancelLeave(id) {
     if (emp) {
       Object.assign(emp, mapEmployeeFromDb(empRow));
       state.leaveBalances[r.employeeId] = { annual: emp.leave_annual, sick: emp.leave_sick, personal: emp.leave_personal };
+      await refreshLeaveGrants(r.employeeId);
     }
   }
   render();

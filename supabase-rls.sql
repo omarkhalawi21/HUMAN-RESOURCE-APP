@@ -6433,6 +6433,234 @@ CREATE TRIGGER notify_push_account_deletion
   );
 
 -- =============================================================
+-- 122. ANNUAL LEAVE AUTOMATION — contract-based grants that expire
+--      (owner-confirmed 2026-12-15)
+--
+--   Rules:
+--     * employees.contract_years = 1 or 2 (default 1).
+--     * 1-year contract: +21 days on every hire anniversary.
+--       2-year contract: +42 days on every 2nd anniversary (2, 4, 6 ...),
+--       nothing on the odd ones.
+--     * Each batch of days (a "grant") lasts 2 years from the day it is
+--       given, then whatever is left of it expires. Leave taken uses the
+--       oldest days first.
+--     * Switching on keeps everyone's CURRENT balance: it becomes an
+--       'opening' grant dated at their most recent anniversary (expires
+--       2 years after that). Only anniversaries AFTER today add days.
+--     * New employees start at 0 annual days and earn on their first
+--       contract anniversary (leave_annual now defaults to 0).
+--
+--   leave_grants: one row per batch. employees.leave_annual stays the
+--   balance every screen and decide/cancel_leave_request already use;
+--   it is kept equal to the sum of unexpired grants:
+--     - apply_annual_leave_grants() adds due grants, expires old ones and
+--       re-syncs leave_annual. Idempotent; the app calls it on load and
+--       pg_cron runs it daily where available.
+--     - A trigger on employees.leave_annual mirrors any other change
+--       (approval, cancellation, manual edit) onto the grants: a decrease
+--       is taken from the oldest-expiring grants first, an increase goes
+--       back onto the latest-expiring grant.
+--
+--   RLS: SELECT own rows or admin/hr; INSERT/UPDATE/DELETE admin only
+--   (the function and trigger write as SECURITY DEFINER).
+--   Safe to re-run.
+-- =============================================================
+ALTER TABLE public.employees ADD COLUMN IF NOT EXISTS contract_years int NOT NULL DEFAULT 1;
+ALTER TABLE public.employees ADD COLUMN IF NOT EXISTS leave_grants_since date;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'employees_contract_years_check') THEN
+    ALTER TABLE public.employees ADD CONSTRAINT employees_contract_years_check CHECK (contract_years IN (1,2));
+  END IF;
+END $$;
+ALTER TABLE public.employees ALTER COLUMN leave_annual SET DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS public.leave_grants (
+  id          uuid primary key default gen_random_uuid(),
+  employee_id uuid not null references public.employees(id) ON DELETE CASCADE,
+  kind        text not null CHECK (kind IN ('opening','anniversary','adjustment')),
+  granted_on  date not null,
+  expires_on  date not null,
+  days        numeric not null,
+  remaining   numeric not null,
+  expired     numeric not null default 0,
+  created_at  timestamptz not null default now(),
+  UNIQUE (employee_id, kind, granted_on)
+);
+CREATE INDEX IF NOT EXISTS leave_grants_emp_idx ON public.leave_grants(employee_id, expires_on);
+
+ALTER TABLE public.leave_grants ENABLE ROW LEVEL SECURITY;
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT policyname FROM pg_policies WHERE schemaname='public' AND tablename='leave_grants'
+  LOOP EXECUTE format('DROP POLICY IF EXISTS %I ON public.leave_grants', r.policyname); END LOOP;
+END $$;
+CREATE POLICY "lg_select_own_or_hr" ON public.leave_grants FOR SELECT TO authenticated
+  USING (
+    public.has_role(ARRAY['admin','hr'])
+    OR EXISTS (SELECT 1 FROM public.employees e WHERE e.id = leave_grants.employee_id AND e.user_id = auth.uid())
+  );
+CREATE POLICY "lg_insert_admin" ON public.leave_grants FOR INSERT TO authenticated
+  WITH CHECK (public.is_admin());
+CREATE POLICY "lg_update_admin" ON public.leave_grants FOR UPDATE TO authenticated
+  USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY "lg_delete_admin" ON public.leave_grants FOR DELETE TO authenticated
+  USING (public.is_admin());
+
+-- Most recent hire anniversary on or before p_day (the hire date itself
+-- in the first year).
+CREATE OR REPLACE FUNCTION public.last_hire_anniversary(p_hire date, p_day date)
+RETURNS date LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE
+    WHEN p_hire IS NULL THEN p_day
+    WHEN p_hire > p_day THEN p_hire
+    ELSE (p_hire + make_interval(years => (date_part('year', age(p_day, p_hire)))::int))::date
+  END
+$$;
+
+-- One-time switch-on, guarded so re-running never re-creates anything:
+-- current balances become opening grants; only anniversaries after today
+-- add days for existing staff.
+UPDATE public.employees
+   SET leave_grants_since = CURRENT_DATE
+ WHERE leave_grants_since IS NULL;
+
+INSERT INTO public.leave_grants (employee_id, kind, granted_on, expires_on, days, remaining)
+SELECT e.id, 'opening',
+       public.last_hire_anniversary(e.hire_date, CURRENT_DATE),
+       (public.last_hire_anniversary(e.hire_date, CURRENT_DATE) + interval '2 years')::date,
+       e.leave_annual, e.leave_annual
+  FROM public.employees e
+ WHERE COALESCE(e.leave_annual, 0) > 0
+   AND NOT EXISTS (SELECT 1 FROM public.leave_grants g WHERE g.employee_id = e.id);
+
+-- New employees: grants count from their joining date.
+CREATE OR REPLACE FUNCTION public.set_leave_grants_since()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.leave_grants_since IS NULL THEN
+    NEW.leave_grants_since := COALESCE(NEW.hire_date, CURRENT_DATE);
+  END IF;
+  RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS set_leave_grants_since_trigger ON public.employees;
+CREATE TRIGGER set_leave_grants_since_trigger
+  BEFORE INSERT ON public.employees
+  FOR EACH ROW EXECUTE FUNCTION public.set_leave_grants_since();
+
+-- Mirror approvals / cancellations / manual edits of leave_annual onto
+-- the grants. Skipped while apply_annual_leave_grants() is syncing.
+CREATE OR REPLACE FUNCTION public.sync_leave_grants_on_balance_change()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  v_delta numeric;
+  v_take  numeric;
+  g record;
+BEGIN
+  IF current_setting('hassad.leave_sync', true) = 'on' THEN RETURN NEW; END IF;
+  v_delta := COALESCE(NEW.leave_annual, 0) - COALESCE(OLD.leave_annual, 0);
+  IF v_delta = 0 THEN RETURN NEW; END IF;
+
+  IF v_delta < 0 THEN
+    v_delta := -v_delta;
+    FOR g IN SELECT id, remaining FROM public.leave_grants
+              WHERE employee_id = NEW.id AND remaining > 0 AND expires_on > CURRENT_DATE
+              ORDER BY expires_on, granted_on
+              FOR UPDATE
+    LOOP
+      EXIT WHEN v_delta <= 0;
+      v_take := LEAST(g.remaining, v_delta);
+      UPDATE public.leave_grants SET remaining = remaining - v_take WHERE id = g.id;
+      v_delta := v_delta - v_take;
+    END LOOP;
+  ELSE
+    UPDATE public.leave_grants SET remaining = remaining + v_delta
+     WHERE id = (SELECT id FROM public.leave_grants
+                  WHERE employee_id = NEW.id AND expires_on > CURRENT_DATE
+                  ORDER BY expires_on DESC, granted_on DESC LIMIT 1);
+    IF NOT FOUND THEN
+      INSERT INTO public.leave_grants (employee_id, kind, granted_on, expires_on, days, remaining)
+      VALUES (NEW.id, 'adjustment', CURRENT_DATE, (CURRENT_DATE + interval '2 years')::date, v_delta, v_delta)
+      ON CONFLICT (employee_id, kind, granted_on)
+      DO UPDATE SET days = public.leave_grants.days + EXCLUDED.days,
+                    remaining = public.leave_grants.remaining + EXCLUDED.remaining;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS sync_leave_grants_trigger ON public.employees;
+CREATE TRIGGER sync_leave_grants_trigger
+  AFTER UPDATE OF leave_annual ON public.employees
+  FOR EACH ROW EXECUTE FUNCTION public.sync_leave_grants_on_balance_change();
+
+-- Add due anniversary grants, expire old ones, re-sync leave_annual.
+-- Returns how many new grants were added. Safe to call any time.
+CREATE OR REPLACE FUNCTION public.apply_annual_leave_grants()
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  e record;
+  k int;
+  d date;
+  n int := 0;
+  v_cy int;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('apply_annual_leave_grants'));
+  PERFORM set_config('hassad.leave_sync', 'on', true);
+
+  FOR e IN SELECT id, hire_date, contract_years, leave_grants_since
+             FROM public.employees
+            WHERE hire_date IS NOT NULL
+              AND COALESCE(status, 'active') NOT IN ('terminated', 'pending')
+  LOOP
+    v_cy := CASE WHEN e.contract_years = 2 THEN 2 ELSE 1 END;
+    k := 1;
+    LOOP
+      d := (e.hire_date + make_interval(years => k * v_cy))::date;
+      EXIT WHEN d > CURRENT_DATE;
+      IF d > COALESCE(e.leave_grants_since, e.hire_date) THEN
+        INSERT INTO public.leave_grants (employee_id, kind, granted_on, expires_on, days, remaining)
+        VALUES (e.id, 'anniversary', d, (d + interval '2 years')::date, 21 * v_cy, 21 * v_cy)
+        ON CONFLICT (employee_id, kind, granted_on) DO NOTHING;
+        IF FOUND THEN n := n + 1; END IF;
+      END IF;
+      k := k + 1;
+    END LOOP;
+  END LOOP;
+
+  UPDATE public.leave_grants
+     SET expired = expired + remaining, remaining = 0
+   WHERE expires_on <= CURRENT_DATE AND remaining > 0;
+
+  UPDATE public.employees emp
+     SET leave_annual = s.bal
+    FROM (SELECT employee_id,
+                 COALESCE(SUM(CASE WHEN expires_on > CURRENT_DATE THEN remaining ELSE 0 END), 0) AS bal
+            FROM public.leave_grants GROUP BY employee_id) s
+   WHERE emp.id = s.employee_id
+     AND emp.leave_annual IS DISTINCT FROM s.bal;
+
+  PERFORM set_config('hassad.leave_sync', 'off', true);
+  RETURN n;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.apply_annual_leave_grants() FROM public;
+REVOKE ALL ON FUNCTION public.apply_annual_leave_grants() FROM anon;
+GRANT EXECUTE ON FUNCTION public.apply_annual_leave_grants() TO authenticated;
+
+-- Run it once now, and daily at 00:05 Riyadh (21:05 UTC) where pg_cron
+-- is available. Without pg_cron the app still runs it on every load.
+SELECT public.apply_annual_leave_grants();
+DO $$
+BEGIN
+  CREATE EXTENSION IF NOT EXISTS pg_cron;
+  EXECUTE $c$SELECT cron.schedule('apply-annual-leave-grants', '5 21 * * *', 'SELECT public.apply_annual_leave_grants()')$c$;
+EXCEPTION WHEN others THEN
+  RAISE NOTICE 'pg_cron not available (%); the app applies leave grants on load instead.', SQLERRM;
+END $$;
+
+-- =============================================================
 -- DONE.
 --
 -- Verification queries you can run in the SQL editor:
