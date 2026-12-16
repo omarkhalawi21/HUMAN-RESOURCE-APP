@@ -6661,6 +6661,14 @@ EXCEPTION WHEN others THEN
 END $$;
 
 -- =============================================================
+-- 123. EMPLOYEE DATE OF BIRTH
+--   Stored on employee_extras next to nationality, so it inherits that
+--   table's existing RLS (no new policies). Shown on the employee profile
+--   and edited in the employee form. Safe to re-run.
+-- =============================================================
+ALTER TABLE public.employee_extras ADD COLUMN IF NOT EXISTS date_of_birth date;
+
+-- =============================================================
 -- DONE.
 --
 -- Verification queries you can run in the SQL editor:
