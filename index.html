@@ -6886,7 +6886,45 @@ function getAttHistFiltered() {
     if (attHistFilter.status !== 'all' && a.status !== attHistFilter.status) return false;
     return true;
   });
+  // Nobody clocks in on a day they're absent, so there is no row to find —
+  // work those days out (see attDerivedAbsences) when Absent is chosen.
+  if (attHistFilter.status === 'absent') records.push(...attDerivedAbsences(attHistFilter.from, attHistFilter.to, attHistFilter.employee, branchFilter));
   return records.sort((a,b)=> b.date.localeCompare(a.date) || (a.clockIn||'').localeCompare(b.clockIn||''));
+}
+// Absent days in [from, to] for the history filter: a working day (not a
+// scheduled off-day, no approved leave) with no attendance record. Only real
+// staff (payable, with a salary — so not admin/owner/branch-device logins),
+// only between their joining date and termination date, never today (the
+// day isn't over) and never before the bulk-loaded attendance window (older
+// records aren't in memory, so every day there would look absent). Uses each
+// person's CURRENT weekly schedule for off-days.
+function attDerivedAbsences(from, to, employeeFilter, branchFilter) {
+  if (!from || !to) return [];
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const cutoff = new Date(Date.now() - ATTENDANCE_BULK_LOAD_DAYS * 86400000).toISOString().slice(0, 10);
+  const start = from > cutoff ? from : cutoff;
+  const end = to < yesterday ? to : yesterday;
+  if (start > end) return [];
+  const clocked = new Set((state.attendance || []).map(a => a.employeeId + '|' + a.date));
+  const out = [];
+  for (const e of state.employees || []) {
+    if (!isPayableEmployee(e) || !hasPayrollSalary(e)) continue;
+    if (employeeFilter !== 'all' && e.id !== employeeFilter) continue;
+    const ex = getEmpExtras(e.id);
+    const br = (ex.branch || '').trim();
+    if (branchFilter === 'none' ? br !== '' : (branchFilter !== 'all' && br !== branchFilter)) continue;
+    const leaves = (state.leaveRequests || []).filter(r => r.employeeId === e.id && r.status === 'approved');
+    for (let d = start; d <= end; d = new Date(Date.parse(d + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10)) {
+      if (e.hireDate && d < e.hireDate) continue;
+      if (e.terminationDate && d > e.terminationDate) continue;
+      if (clocked.has(e.id + '|' + d)) continue;
+      const dow = new Date(d + 'T00:00:00Z').getUTCDay();
+      if (ex.schedule && ex.schedule[dow] && ex.schedule[dow].off) continue;
+      if (leaves.some(r => r.startDate <= d && r.endDate >= d)) continue;
+      out.push({ id: 'absent-' + e.id + '-' + d, employeeId: e.id, date: d, clockIn: null, clockOut: null, status: 'absent', derived: true });
+    }
+  }
+  return out;
 }
 function printAttendanceEvidence() {
   const records = getAttHistFiltered();
@@ -7132,21 +7170,7 @@ function renderAttendance() {
     // of any value left in module state.
     const lockBranch = attLockedBranch();
     if (lockBranch) attHistFilter.branch = lockBranch;
-    const sorted = state.attendance
-      .filter(a => {
-        if (a.date < attHistFilter.from || a.date > attHistFilter.to) return false;
-        if (attHistFilter.employee !== 'all' && a.employeeId !== attHistFilter.employee) return false;
-        if (attHistFilter.branch !== 'all') {
-          const ex = getEmpExtras(a.employeeId);
-          const empBranch = (ex.branch || '').trim();
-          if (attHistFilter.branch === 'none') {
-            if (empBranch !== '') return false;
-          } else if (empBranch !== attHistFilter.branch) return false;
-        }
-        if (attHistFilter.status !== 'all' && a.status !== attHistFilter.status) return false;
-        return true;
-      })
-      .sort((a,b)=> b.date.localeCompare(a.date) || (a.clockIn||'').localeCompare(b.clockIn||''));
+    const sorted = getAttHistFiltered();
 
     const totalRecords = sorted.length;
     const presentN = sorted.filter(a => a.status==='present').length;
