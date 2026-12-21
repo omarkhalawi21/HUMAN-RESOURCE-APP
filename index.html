@@ -8143,7 +8143,7 @@ async function cancelLeave(id) {
   const r = state.leaveRequests.find(x=>x.id===id);
   if (!r) return;
   const e = getEmployee(r.employeeId);
-  if (!confirm(`Cancel ${e ? e.firstName+"'s" : 'this'} approved ${r.type} leave (${r.days} day${r.days===1?'':'s'})? The days go back to their balance.`)) return;
+  if (!confirm(`Cancel ${e ? e.firstName+"'s" : 'this'} approved ${r.type} leave (${r.days} day${r.days===1?'':'s'})?${r.type==='annual' ? ' The days go back to their annual leave balance.' : ''}`)) return;
   const { data, error } = await sb.rpc('cancel_leave_request', { p_id: id });
   if (error) { toast(humanizeError(error), 'error'); return; }
   if (data) Object.assign(r, mapLeaveFromDb(data));
@@ -8158,7 +8158,7 @@ async function cancelLeave(id) {
     }
   }
   render();
-  toast('Leave cancelled — days returned to balance', 'success');
+  toast(r.type==='annual' ? 'Leave cancelled — days returned to balance' : 'Leave cancelled', 'success');
 }
 
 /* ---- Leave travel workflow (non-Saudi: ticket + exit visa) — SQL block 67 ---- */
