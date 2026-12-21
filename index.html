@@ -2132,6 +2132,18 @@ function annualLeaveRecordHTML(e, currentBalance) {
           </table></div>
         </div>`;
 }
+// Unused annual leave about to lapse: live grants (days left, not yet
+// expired) whose expiry is within LEAVE_EXPIRY_REMIND_DAYS, for active staff.
+// A grant lapses ON expiresOn, so `days` is how long they have left to use it.
+const LEAVE_EXPIRY_REMIND_DAYS = 60;
+function expiringLeaveGrants(within = LEAVE_EXPIRY_REMIND_DAYS) {
+  const today = todayISO();
+  return (state.leaveGrants || [])
+    .filter(g => g.remaining > 0 && g.expiresOn > today)
+    .map(g => ({ g, e: getEmployee(g.employeeId), days: daysUntil(g.expiresOn) }))
+    .filter(x => x.e && x.e.status === 'active' && x.e.systemRole !== 'branch_device' && x.days != null && x.days <= within)
+    .sort((a, b) => a.days - b.days);
+}
 // True once block 122 has added employees.contract_years.
 const hasContractCol = () => (state.employees || []).some(x => x.contractYears != null);
 // After an approval/cancellation the trigger moved days between grants —
@@ -5079,6 +5091,17 @@ function buildNotifications() {
     if (nb && nb.days === 0) out.push({ key:'mybday-'+nb.date, icon:'gift', tone:'blue',
       title:`Happy birthday, ${(me.firstName||'').trim()}!`, detail:'Wishing you a great year from all of us at Hassad', href:'#/dashboard' });
   }
+  // Unused annual leave about to expire (admin / HR): one item per grant,
+  // red in the last 14 days. Clears once the days are used (approved leave
+  // takes them from the oldest grant first) or the grant lapses.
+  if (isMgr) expiringLeaveGrants().forEach(({ g, e, days }) => {
+    const left = +g.remaining.toFixed(2);
+    const pend = (state.leaveRequests||[]).some(r => r.employeeId===e.id && r.type==='annual' && r.status==='pending');
+    out.push({ key:'lvexp-'+g.id, icon:'calendar', tone: days<=14 ? 'red' : 'amber',
+      title:'Annual leave expiring',
+      detail:`${(e.firstName+' '+(e.lastName||'')).trim()} · ${left} day${left===1?'':'s'} unused · expire ${fmtDate(g.expiresOn)}${pend?' · leave request pending':''}`,
+      href:'#/employee/'+e.id });
+  });
   // Every employee: their own forgotten clock-outs, so they tell their
   // manager the real time while they still remember it.
   if (me) missingClockOuts().filter(a => a.employeeId===me.id).forEach(a=>{
