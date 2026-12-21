@@ -7944,6 +7944,21 @@ function calcLeaveDays() {
 async function decideLeave(id, decision) {
   const r = state.leaveRequests.find(x=>x.id===id);
   if (!r) return;
+  // Annual leave beyond the balance: the server floors the balance at 0 and
+  // approves anyway, so ask first. Read the balance fresh (grants may have
+  // been added or expired since load); fall back to the loaded value.
+  if (decision === 'approved' && r.type === 'annual') {
+    const { data: balRow } = await sb.from('employees').select('leave_annual').eq('id', r.employeeId).maybeSingle();
+    const raw = balRow ? balRow.leave_annual : state.leaveBalances[r.employeeId]?.annual;
+    const bal = raw == null ? null : Number(raw);
+    const days = Number(r.days) || 0;
+    if (bal != null && !isNaN(bal) && days > bal) {
+      const e = getEmployee(r.employeeId);
+      const who = e ? `${e.firstName} ${e.lastName}`.trim() : 'This employee';
+      const left = +bal.toFixed(2);
+      if (!confirm(`${who} has only ${left} annual leave day${left === 1 ? '' : 's'} available, but this request is for ${days} day${days === 1 ? '' : 's'} (${fmtDate(r.startDate)} → ${fmtDate(r.endDate)}).\n\nIf you approve, their balance goes to 0 and the extra ${+(days - bal).toFixed(2)} day${days - bal === 1 ? '' : 's'} are not tracked anywhere.\n\nApprove anyway?`)) return;
+    }
+  }
   // Routed through SECURITY DEFINER RPC so Operations can approve without
   // needing direct UPDATE on the employees table (balance decrement happens
   // server-side inside the function).
