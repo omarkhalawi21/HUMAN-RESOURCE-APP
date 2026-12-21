@@ -4025,6 +4025,7 @@ function getRoute() {
   // Param routes: "employee/<id>", "application/<id>"
   if (raw.startsWith('employee/'))    return 'employee';
   if (raw.startsWith('application/')) return 'application';
+  if (raw.startsWith('attendance/'))  return 'attendance';
   return routes.includes(raw) ? raw : 'dashboard';
 }
 function getRouteParam() {
@@ -5024,7 +5025,24 @@ function buildNotifications() {
         title:`${noClock.length} not clocked in`,
         detail:`${names}${noClock.length>3?` +${noClock.length-3} more`:''}`, href:'#/attendance' });
     }
+    // Forgotten clock-outs from the last few days (still open, not fixed).
+    // One aggregated item; the key is per-DAY so it comes back each morning
+    // until every shift has its real clock-out time.
+    const noOut = missingClockOuts();
+    if (noOut.length) {
+      const people = [...new Set(noOut.map(a => a.employeeId))].map(id => getEmployee(id)).filter(Boolean);
+      const names = people.slice(0,3).map(e => (e.firstName+' '+(e.lastName||'')).trim()).join(', ');
+      out.push({ key:'noout-'+today, icon:'clock', tone:'amber',
+        title:`${noOut.length} missing clock-out${noOut.length===1?'':'s'}`,
+        detail:`${names}${people.length>3?` +${people.length-3} more`:''}`, href:'#/attendance/missing_out' });
+    }
   }
+  // Every employee: their own forgotten clock-outs, so they tell their
+  // manager the real time while they still remember it.
+  if (me) missingClockOuts().filter(a => a.employeeId===me.id).forEach(a=>{
+    out.push({ key:'myout-'+a.id, icon:'clock', tone:'amber', title:'You did not clock out',
+      detail:`${fmtDate(a.date)} · clocked in ${escapeHTML(a.clockIn)} · tell your manager the time you left`, href:'#/attendance' });
+  });
   if (isMgr) {
     (state.leaveRequests||[]).filter(r=>r.status==='pending').forEach(r=>{
       const e=getEmployee(r.employeeId);
@@ -7055,6 +7073,12 @@ function renderAttendance() {
   const admin = canViewAttendanceAndLeave();
   const canFix = canManagePeople();   // admin/HR may undo a mistaken clock-out
   if (!admin) attTab = 'me';
+  // "#/attendance/missing_out" (from the missing clock-out alert): open All
+  // History filtered to missing clock-outs, then drop the param from the URL.
+  if (getRouteParam() === 'missing_out') {
+    if (admin) { attTab = 'history'; attHistFilter = { employee:'all', branch:'all', status:'missing_out', from:'', to:'' }; }
+    history.replaceState(null, '', '#/attendance');
+  }
 
   const tabs = admin ? `
     <div class="flex gap-1 border-b border-slate-200 mb-5">
@@ -7814,6 +7838,13 @@ async function undoClockOut(id) {
 // open shift is normal — they're still working). These are left open and
 // flagged so a manager sets the real time; they never auto-fill hours.
 function attMissingOut(a){ return !!(a && a.clockIn && !a.clockOut && a.date < todayISO()); }
+// Forgotten clock-outs from the last MISSING_OUT_ALERT_DAYS days, for the
+// bell / My Work. Older ones still show in Attendance History.
+const MISSING_OUT_ALERT_DAYS = 7;
+function missingClockOuts(){
+  const since = wcAddDays(todayISO(), -MISSING_OUT_ALERT_DAYS);
+  return (state.attendance||[]).filter(a => attMissingOut(a) && a.date >= since && isActiveEmployee(getEmployee(a.employeeId)));
+}
 // Plain-text Out value for print reports / CSV.
 function attOutText(a){ return a.clockOut ? a.clockOut : (attMissingOut(a) ? 'Missing' : '—'); }
 // HTML Out cell for interactive tables. canFix (admin/HR) adds a "set time"
