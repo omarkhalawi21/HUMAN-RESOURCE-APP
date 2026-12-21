@@ -661,6 +661,9 @@ const I18N = {
     fl_print_pdf: "Print or Save as PDF",
     fl_product: "Product",
     fl_product_mix: "Product mix",
+    fl_mix_whole_day_note: "Products sold are the whole day's Foodics sales, entered once on the evening shift. Foodics can't split them into morning and evening.",
+    fl_mix_pending_note: "Today's sales arrive when the evening shift enters the product mix. Until then, theoretical usage stays blank.",
+    fl_mix_on_evening: "Product mix is entered on the evening shift, for the whole day.",
     fl_product_name: "Product name",
     fl_products_sold: "Products sold · last 14 days",
     fl_purchased: "Purchased",
@@ -1097,6 +1100,9 @@ const I18N = {
     fl_print_pdf: "طباعة أو حفظ PDF",
     fl_product: "المنتج",
     fl_product_mix: "مبيعات المنتجات",
+    fl_mix_whole_day_note: "المنتجات المباعة هي مبيعات اليوم كاملًا من فودكس، وتُدخل مرة واحدة في الوردية المسائية. لا يمكن لفودكس تقسيمها بين الصباح والمساء.",
+    fl_mix_pending_note: "تظهر مبيعات اليوم عندما تُدخل الوردية المسائية مبيعات المنتجات. وحتى ذلك الحين يبقى الاستهلاك النظري فارغًا.",
+    fl_mix_on_evening: "تُدخل مبيعات المنتجات في الوردية المسائية لليوم كاملًا.",
     fl_product_name: "اسم المنتج",
     fl_products_sold: "المنتجات المباعة · آخر ١٤ يومًا",
     fl_purchased: "المشترى",
@@ -29716,7 +29722,7 @@ async function printInvMonthReport(branch, ym){
     <p class="doc-intro">End-of-month inventory summary for ${escapeHTML(r.branch)}: consumption, products sold, waste, actual-vs-theoretical variance, and staff/owner usage. Generated from ${r.closedCount} closed shift(s) across ${r.daysWithData} day(s).</p>
     <div class="tiles">
       ${tile('Shifts closed', r.closedCount, `${r.shiftCount} total`)}
-      ${tile('Products sold', r.totalFoodics, 'product mix')}
+      ${tile('Products sold', r.totalFoodics, 'whole-day product mix')}
       ${tile('Consumed', Math.round(r.totalConsumed*100)/100, 'units (all items)')}
       ${tile('Total waste', `${Math.round(r.waste.total)} g`, r.waste.pct!=null?`${r.waste.pct}% of coffee`:'')}
     </div>
@@ -29845,7 +29851,7 @@ function invBuildDashboardHTML(branch){
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
       ${invStatCard("Today's shifts", `${d.openCount}`, `${d.openCount} open · ${[d.morning,d.evening].filter(s=>s&&s.status==='closed').length} closed`)}
       ${invStatCard('Needs ordering', `${d.lowList.length}`, `low or out of stock`)}
-      ${invStatCard('Products sold', `${d.foodicsToday}`, `today (product mix)`)}
+      ${invStatCard('Products sold', `${d.foodicsToday}`, `whole day · from the evening product mix`)}
       ${invStatCard('Consumed today', `${Math.round(d.consumedToday*100)/100}`, `units used today`)}
     </div>
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
@@ -29854,7 +29860,8 @@ function invBuildDashboardHTML(branch){
         <div class="relative h-56"><canvas id="invConsumptionChart"></canvas></div>
       </div>
       <div class="bg-white rounded-2xl shadow-card p-4">
-        <div class="text-sm font-semibold text-slate-800 mb-2">${escapeHTML(t('fl_products_sold'))}</div>
+        <div class="text-sm font-semibold text-slate-800">${escapeHTML(t('fl_products_sold'))}</div>
+        <div class="text-[11px] text-slate-500 mb-2">${escapeHTML(t('fl_mix_whole_day_note'))}</div>
         <div class="relative h-56"><canvas id="invFoodicsChart"></canvas></div>
       </div>
     </div>
@@ -29884,6 +29891,7 @@ function invBuildDashboardHTML(branch){
         <span class="text-[11px] text-slate-400">actual − theoretical · <span class="text-rose-600 font-medium">+ over</span> / <span class="text-amber-600 font-medium">− under</span></span>
       </div>
       <div class="text-xs text-slate-500 mb-2"><span class="font-medium text-slate-600">${escapeHTML(t('fl_actual'))}</span> = opening + received − closing. <span class="font-medium text-slate-600">${escapeHTML(t('fl_theoretical'))}</span> = cups sold × recipe dose. The gap (in grams) is your waste / shrinkage / miscount signal — cross-check it against the waste log below.</div>
+      ${d.foodicsToday ? '' : `<div class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-2">${icon('clock','w-3.5 h-3.5 inline')} ${escapeHTML(t('fl_mix_pending_note'))}</div>`}
       <table class="w-full text-sm">
         <thead><tr class="text-[10px] uppercase tracking-wider text-slate-400 text-left">
           <th class="py-1 pr-3 font-semibold">${escapeHTML(t('fl_item'))}</th>
@@ -29984,6 +29992,7 @@ function invShiftCardHTML(branch, shift){
       ${invShiftPill(shift, s)}
     </div>
     ${body}
+    ${hasMix ? '' : `<div class="text-[11px] text-slate-400 mt-2">${escapeHTML(t('fl_mix_on_evening'))}</div>`}
     <div class="flex flex-wrap gap-2 mt-4">${actions}</div>
   </div>`;
 }
