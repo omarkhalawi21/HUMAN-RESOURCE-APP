@@ -6669,6 +6669,109 @@ END $$;
 ALTER TABLE public.employee_extras ADD COLUMN IF NOT EXISTS date_of_birth date;
 
 -- =============================================================
+-- 124. ONLY ANNUAL LEAVE HAS A BALANCE
+--   Sick (and personal) leave balances are no longer shown, so approving
+--   sick leave must stop taking days off a hidden leave_sick balance.
+--   decide_leave_request / cancel_leave_request now only move the
+--   balance for ANNUAL leave; sick requests are still requested, approved
+--   and recorded as before. Existing leave_sick / leave_personal values are
+--   left untouched. Safe to re-run.
+-- =============================================================
+CREATE OR REPLACE FUNCTION public.decide_leave_request(
+  p_id uuid,
+  p_decision text
+)
+RETURNS public.leave_requests
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_req public.leave_requests;
+  v_caller_id uuid;
+BEGIN
+  IF NOT public.has_role(ARRAY['admin','hr','operations']) THEN
+    RAISE EXCEPTION 'Not authorized to decide leave requests';
+  END IF;
+
+  IF p_decision NOT IN ('approved','rejected') THEN
+    RAISE EXCEPTION 'Decision must be approved or rejected';
+  END IF;
+
+  SELECT id INTO v_caller_id
+  FROM public.employees
+  WHERE user_id = auth.uid()
+  LIMIT 1;
+
+  UPDATE public.leave_requests
+     SET status = p_decision,
+         decided_by = v_caller_id,
+         decided_at = now()
+   WHERE id = p_id
+  RETURNING * INTO v_req;
+
+  IF v_req.id IS NULL THEN
+    RAISE EXCEPTION 'Leave request % not found', p_id;
+  END IF;
+
+  IF p_decision = 'approved' AND v_req.leave_type = 'annual' THEN
+    UPDATE public.employees
+       SET leave_annual = GREATEST(0, COALESCE(leave_annual,0) - v_req.days)
+     WHERE id = v_req.employee_id;
+  END IF;
+
+  RETURN v_req;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.decide_leave_request(uuid, text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.cancel_leave_request(
+  p_id uuid
+)
+RETURNS public.leave_requests
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_req public.leave_requests;
+  v_caller_id uuid;
+BEGIN
+  IF NOT public.has_role(ARRAY['admin','hr','operations']) THEN
+    RAISE EXCEPTION 'Not authorized to cancel leave requests';
+  END IF;
+
+  SELECT id INTO v_caller_id
+  FROM public.employees
+  WHERE user_id = auth.uid()
+  LIMIT 1;
+
+  UPDATE public.leave_requests
+     SET status = 'cancelled',
+         decided_by = v_caller_id,
+         decided_at = now()
+   WHERE id = p_id
+     AND status = 'approved'
+  RETURNING * INTO v_req;
+
+  IF v_req.id IS NULL THEN
+    RAISE EXCEPTION 'Leave request % is not an approved request', p_id;
+  END IF;
+
+  IF v_req.leave_type = 'annual' THEN
+    UPDATE public.employees
+       SET leave_annual = COALESCE(leave_annual,0) + v_req.days
+     WHERE id = v_req.employee_id;
+  END IF;
+
+  RETURN v_req;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.cancel_leave_request(uuid) TO authenticated;
+
+-- =============================================================
 -- DONE.
 --
 -- Verification queries you can run in the SQL editor:
