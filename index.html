@@ -6883,6 +6883,9 @@ function getAttHistFiltered() {
         if (empBranch !== '') return false;
       } else if (empBranch !== branchFilter) return false;
     }
+    // 'missing_out' isn't a stored status: it's a past day with a clock-in
+    // and no clock-out (the record keeps its Present / Late status).
+    if (attHistFilter.status === 'missing_out') return attMissingOut(a);
     if (attHistFilter.status !== 'all' && a.status !== attHistFilter.status) return false;
     return true;
   });
@@ -6932,7 +6935,7 @@ function printAttendanceEvidence() {
   const c = state.settings;
   const empFilterLabel = attHistFilter.employee === 'all' ? 'All employees' : (() => { const e = getEmployee(attHistFilter.employee); return e ? e.firstName+' '+e.lastName : 'Unknown'; })();
   const branchFilterLabel = attHistFilter.branch === 'all' ? 'All branches' : attHistFilter.branch === 'none' ? 'Unassigned' : attHistFilter.branch;
-  const statusFilterLabel = attHistFilter.status === 'all' ? 'All statuses' : attHistFilter.status.charAt(0).toUpperCase()+attHistFilter.status.slice(1);
+  const statusFilterLabel = attHistFilter.status === 'all' ? 'All statuses' : attHistFilter.status === 'missing_out' ? 'Missing clock-out' : attHistFilter.status.charAt(0).toUpperCase()+attHistFilter.status.slice(1);
   const totalHrs = records.reduce((s,a) => s + (a.clockIn && a.clockOut ? attMinutes(a) : 0), 0);
   const presentN = records.filter(a => a.status==='present').length;
   const lateN    = records.filter(a => a.status==='late').length;
@@ -7225,6 +7228,7 @@ function renderAttendance() {
                 <option value="present" ${attHistFilter.status==='present'?'selected':''}>Present</option>
                 <option value="late" ${attHistFilter.status==='late'?'selected':''}>Late</option>
                 <option value="absent" ${attHistFilter.status==='absent'?'selected':''}>Absent</option>
+                <option value="missing_out" ${attHistFilter.status==='missing_out'?'selected':''}>Missing clock-out</option>
               </select>
             </div>
           </div>
