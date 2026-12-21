@@ -1432,7 +1432,7 @@ function expiryStatus(dateStr) {
 // because its renewal takes longer. An already-expired doc (negative days)
 // always reminds. Keyed by the labels used at the notification sites
 // ('IQAMA' / 'Baladiya'); anything unlisted falls back to 30 days.
-const DOC_REMINDER_WINDOW = { IQAMA: 5, Baladiya: 60 };
+const DOC_REMINDER_WINDOW = { IQAMA: 5, Baladiya: 60, Contract: 60 };
 function docNeedsReminder(docLabel, days) {
   return days !== null && days <= (DOC_REMINDER_WINDOW[docLabel] ?? 30);
 }
@@ -2110,6 +2110,19 @@ async function refreshLeaveGrants(employeeId) {
   const { data, error } = await sb.from('leave_grants').select('*').eq('employee_id', employeeId).order('granted_on');
   if (error) return;
   state.leaveGrants = (state.leaveGrants || []).filter(g => g.employeeId !== employeeId).concat((data || []).map(mapLeaveGrantFromDb));
+}
+// Next contract renewal: contracts run from the joining date in blocks of
+// contract_years (block 122), so the next end is the first such anniversary
+// on or after today. null until the joining date and contract length exist.
+function contractRenewal(e) {
+  if (!e || !e.hireDate || e.contractYears == null) return null;
+  const cy = e.contractYears === 2 ? 2 : 1;
+  const today = todayISO();
+  for (let k = 1; k < 100; k++) {
+    const d = addYearsISO(e.hireDate, k * cy);
+    if (d >= today) return { date: d, days: daysUntil(d), years: cy };
+  }
+  return null;
 }
 // One line under an annual balance: next grant + oldest days' expiry.
 function annualLeaveHintHTML(e) {
@@ -5045,6 +5058,10 @@ function buildNotifications() {
         if(docNeedsReminder(lbl, d)) out.push({ key:'doc-'+e.id+'-'+lbl+'-'+exp, icon:'idcard', tone:d<0?'red':'amber',
           title:`${lbl} ${d<0?'expired':'expiring soon'}`, detail:`${(e.firstName+' '+(e.lastName||'')).trim()} · ${fmtDate(exp)}`, href:'#/documents' });
       });
+      // Contract renewal coming up (one key per contract period).
+      const cr = e.systemRole !== 'branch_device' ? contractRenewal(e) : null;
+      if (cr && docNeedsReminder('Contract', cr.days)) out.push({ key:'contract-'+e.id+'-'+cr.date, icon:'idcard', tone:cr.days<=14?'red':'amber',
+        title:'Contract renewal due', detail:`${(e.firstName+' '+(e.lastName||'')).trim()} · ${cr.years}-year contract · ${fmtDate(cr.date)}`, href:'#/employee/'+e.id });
     });
   }
   // Tasks: ops/admin get all; everyone gets their own assigned ones
@@ -5249,6 +5266,12 @@ function renderDashboard() {
       else if (days <= 60) docExpSoon60++;
       if (days <= 60) docExpiryItems.push({ e, doc, expiry, days });
     }
+  }
+  // Contract renewals join the watchlist (not the IQAMA / Baladiya tile counts).
+  for (const e of (state.employees||[])) {
+    if (e.status!=='active' || e.systemRole==='branch_device') continue;
+    const cr = contractRenewal(e);
+    if (cr && cr.days <= 60) docExpiryItems.push({ e, doc: `Contract renewal (${cr.years}-yr)`, expiry: cr.date, days: cr.days });
   }
   docExpiryItems.sort((a,b)=>a.days-b.days);
   const presentToday = state.attendance.filter(a => a.date===today && a.status!=='absent');
@@ -5636,7 +5659,7 @@ function renderDashboard() {
         <div class="flex items-center justify-between mb-4">
           <div>
             <h3 class="font-display text-lg font-semibold text-slate-900">${icon('warning','w-5 h-5 inline text-amber-600')} Document Expiry Watchlist</h3>
-            <div class="text-xs text-slate-500 mt-0.5">Documents expiring in the next 60 days, or already expired</div>
+            <div class="text-xs text-slate-500 mt-0.5">Documents and contracts expiring in the next 60 days, or already expired</div>
           </div>
           <a href="#/documents" class="btn btn-ghost btn-sm">View all</a>
         </div>
@@ -6438,6 +6461,16 @@ function renderEmployeeProfile(empId) {
               <div class="text-sm font-mono text-slate-700">${escapeHTML(ex.baladiya?.number || '—')}</div>
               <div class="mt-1">${ex.baladiya?.expiry ? `<span class="text-xs text-slate-500">Expires ${fmtDate(ex.baladiya.expiry)} · </span><span class="badge ${balSt.cls}">${escapeHTML(balSt.label)}</span>` : '<span class="badge badge-slate">Not set</span>'}</div>
             </div>
+            ${(() => {
+              const cr = contractRenewal(e);
+              if (!cr) return '';
+              const st = expiryStatus(cr.date);
+              return `<div>
+              <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Contract</div>
+              <div class="text-sm text-slate-700">${cr.years}-year contract</div>
+              <div class="mt-1"><span class="text-xs text-slate-500">Renews ${fmtDate(cr.date)} · </span><span class="badge ${st.cls}">${escapeHTML(st.label)}</span></div>
+            </div>`;
+            })()}
           </div>
         </div>
       </div>
