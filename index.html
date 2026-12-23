@@ -25183,7 +25183,7 @@ function openInventoryItemModal(id, defaults = {}) {
       ${hasMovesWithCol() ? `
       <div class="border-t border-slate-100 pt-4">
         <label class="label">Goes out with transfers of… (optional)</label>
-        <div class="text-[11px] text-slate-500 -mt-1 mb-2">For stock that travels with another item, e.g. sachets with a drip box. Every roaster transfer of that item then takes this many of this item off stock too.</div>
+        <div class="text-[11px] text-slate-500 -mt-1 mb-2">For stock that travels with another item. Every roaster transfer of that item then takes this many of this item off stock too. Drip boxes are linked automatically: each gets its own sachets item at 5 per box.</div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div class="md:col-span-2">
             <select id="inv-mw-item" class="input">
@@ -25260,6 +25260,12 @@ function openInventoryItemModal(id, defaults = {}) {
       const { data: row, error } = await sb.from('inventory_items').insert(dbRow).select().single();
       if (error) { toast(humanizeError(error), 'error'); return false; }
       state.inventory.push(mapInventoryItemFromDb(row));
+      // A new drip box gets its "SACHETS …" item from a DB trigger (block 125);
+      // pull it in so it's there without a reload.
+      if (/^\s*drip\s*box\s*\S/i.test(row.name || '') && row.moves_with_item_id !== undefined) {
+        const { data: comp } = await sb.from('inventory_items').select('*').eq('moves_with_item_id', row.id);
+        (comp || []).forEach(c => { if (!state.inventory.some(x => x.id === c.id)) state.inventory.push(mapInventoryItemFromDb(c)); });
+      }
       toast('Item added', 'success');
     }
     render();

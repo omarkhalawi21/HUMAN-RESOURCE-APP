@@ -6776,8 +6776,9 @@ GRANT EXECUTE ON FUNCTION public.cancel_leave_request(uuid) TO authenticated;
 --   An inventory item can be linked to another item it travels with:
 --   every roaster transfer of moves_with_item_id also takes
 --   moves_with_qty of this item off stock (per 1 of the linked item).
---   Set from the item's edit form. Inherits inventory_items' existing
---   RLS (no new policies). Safe to re-run.
+--   Drip boxes are linked automatically (below); the item's edit form
+--   can change or add links. Inherits inventory_items' existing RLS (no
+--   new policies). Safe to re-run.
 -- =============================================================
 ALTER TABLE public.inventory_items
   ADD COLUMN IF NOT EXISTS moves_with_item_id uuid REFERENCES public.inventory_items(id) ON DELETE SET NULL;
@@ -6788,6 +6789,40 @@ ALTER TABLE public.inventory_items
 ALTER TABLE public.inventory_items
   ADD CONSTRAINT inventory_items_moves_with_chk
   CHECK (moves_with_item_id IS NULL OR (moves_with_item_id <> id AND moves_with_qty > 0));
+
+-- Automatic sachets: every drip box ("DRIP BOX <origin>") carries 5
+-- sachets, so each one gets its own "SACHETS <origin>" item, linked at
+-- 5 per box, in the same branch. Existing boxes are seeded here (starting
+-- at 0 on hand — set the real number once in the weekly packaged count);
+-- boxes added later get theirs from the trigger below.
+INSERT INTO public.inventory_items (name, category, unit, quantity, reorder_threshold, branch, moves_with_item_id, moves_with_qty)
+SELECT 'SACHETS ' || trim(regexp_replace(b.name, '^\s*drip\s*box\s*', '', 'i')),
+       'retail_packaged', 'sachet', 0, 0, b.branch, b.id, 5
+  FROM public.inventory_items b
+ WHERE b.name ~* '^\s*drip\s*box\s*\S'
+   AND b.archived_at IS NULL
+   AND b.moves_with_item_id IS NULL
+   AND NOT EXISTS (SELECT 1 FROM public.inventory_items s WHERE s.moves_with_item_id = b.id);
+
+CREATE OR REPLACE FUNCTION public.add_drip_box_sachets()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  IF NEW.name ~* '^\s*drip\s*box\s*\S' AND NEW.moves_with_item_id IS NULL
+     AND NOT EXISTS (SELECT 1 FROM public.inventory_items s WHERE s.moves_with_item_id = NEW.id) THEN
+    INSERT INTO public.inventory_items (name, category, unit, quantity, reorder_threshold, branch, moves_with_item_id, moves_with_qty, created_by)
+    VALUES ('SACHETS ' || trim(regexp_replace(NEW.name, '^\s*drip\s*box\s*', '', 'i')),
+            'retail_packaged', 'sachet', 0, 0, NEW.branch, NEW.id, 5, NEW.created_by);
+  END IF;
+  RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS inventory_items_drip_box_sachets ON public.inventory_items;
+CREATE TRIGGER inventory_items_drip_box_sachets
+  AFTER INSERT ON public.inventory_items
+  FOR EACH ROW EXECUTE FUNCTION public.add_drip_box_sachets();
 
 -- =============================================================
 -- DONE.
