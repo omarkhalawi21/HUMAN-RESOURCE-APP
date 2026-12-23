@@ -25144,7 +25144,7 @@ function openInventoryItemModal(id, defaults = {}) {
         </div>
         <div>
           <label class="label">Quantity on hand</label>
-          <input id="inv-qty" type="number" min="0" step="0.01" class="input" value="${editing?.quantity ?? 0}">
+          <input id="inv-qty" type="number" min="0" step="any" class="input" value="${editing?.quantity ?? 0}">
         </div>
         <div>
           <label class="label">Reorder threshold</label>
@@ -25252,9 +25252,17 @@ function openInventoryItemModal(id, defaults = {}) {
     }
     const dbRow = inventoryItemToDb(data);
     if (editing) {
+      // Never write quantity from this form: the number shown may be out of
+      // date, and writing it back would silently undo other changes. If the
+      // user changed it here, record that as an adjustment instead.
+      delete dbRow.quantity;
+      const typedQty = data.quantity, shownQty = Number(editing.quantity) || 0;
       const { data: row, error } = await sb.from('inventory_items').update(dbRow).eq('id', editing.id).select().single();
       if (error) { toast(humanizeError(error), 'error'); return false; }
       Object.assign(editing, mapInventoryItemFromDb(row));
+      if (typedQty !== shownQty) {
+        await logInventoryMovement(editing.id, typedQty - shownQty, { type: 'adjust', notes: 'Changed on the item form' });
+      }
       toast('Item updated', 'success');
     } else {
       const { data: row, error } = await sb.from('inventory_items').insert(dbRow).select().single();
@@ -25316,11 +25324,40 @@ function invPrefixDupCheck(editingId) {
 // `opts` may include type (default 'adjust'), branch, occurredAt
 // (date), notes. Pass an explicit qtyDelta — positive to add,
 // negative to remove. Quantity is floored at 0.
+// opts.setTo (a counted figure) sets the quantity outright instead of adding
+// qtyDelta, so a count is right even if this device's copy is out of date.
+// Goes through apply_inventory_movement (SQL block 127): the database locks
+// the item and applies the change itself, so two devices can't overwrite
+// each other. Falls back to the old client-side write until 127 is run.
+let _invRpcMissing = false;
 async function logInventoryMovement(itemId, qtyDelta, opts = {}) {
   const it = (state.inventory||[]).find(i => i.id === itemId);
   if (!it) return null;
+  const setTo = opts.setTo != null ? Number(opts.setTo) : null;
+  if (!_invRpcMissing) {
+    const { data, error } = await sb.rpc('apply_inventory_movement', {
+      p_item_id: itemId, p_delta: setTo != null ? 0 : (Number(qtyDelta) || 0),
+      p_type: opts.type || 'adjust', p_branch: opts.branch || null,
+      p_occurred_at: opts.occurredAt || todayISO(), p_notes: opts.notes || null,
+      p_set_to: setTo,
+    });
+    if (!error) {
+      if (data && data.item) Object.assign(it, mapInventoryItemFromDb(data.item));
+      if (!data || !data.movement) return null;
+      const mv = mapMovementFromDb(data.movement);
+      state.inventoryMovements.unshift(mv);
+      if (mv.type === 'transfer') delete state.beanTransfersCache[(mv.occurredAt || '').slice(0,7)];
+      return mv;
+    }
+    if (error.code === 'PGRST202' || /could not find the function|does not exist/i.test(error.message || '')) {
+      _invRpcMissing = true;   // block 127 not run yet — use the old path below
+    } else {
+      toast(humanizeError(error), 'error');
+      return null;
+    }
+  }
   const me = currentEmployee();
-  const delta = Number(qtyDelta) || 0;
+  const delta = setTo != null ? setTo - (Number(it.quantity) || 0) : (Number(qtyDelta) || 0);
   if (!delta) return null;
   const targetQty = Math.max(0, Number(it.quantity) + delta);
   // Effective delta after the floor — what actually moved on the item.
@@ -25668,7 +25705,17 @@ function rbTouch(i, which) {
   recalcRoastYield(i);
 }
 
-function openRoastBatchModal() {
+// Re-read every item's current quantity before a stock form opens, so the
+// "on hand" figures it shows include changes made on other devices.
+// Quantities only; a failure just keeps the loaded copy.
+async function refreshInventoryQuantities() {
+  const { data, error } = await sb.from('inventory_items').select('id, quantity, updated_at');
+  if (error || !data) return;
+  const byId = new Map(data.map(r => [r.id, r]));
+  (state.inventory || []).forEach(i => { const r = byId.get(i.id); if (r) { i.quantity = Number(r.quantity) || 0; i.updatedAt = r.updated_at; } });
+}
+async function openRoastBatchModal() {
+  await refreshInventoryQuantities();
   const { greens, roasteds } = rbItems();
   if (greens.length === 0)   { toast('Add a green-bean item (category Coffee — Green Beans) first.', 'error'); return; }
   if (roasteds.length === 0) { toast('Add a roasted item (category Coffee — Roasted) first.', 'error'); return; }
@@ -25847,6 +25894,19 @@ const hasMovesWithCol = () => (state.inventory || []).some(i => i.movesWithItemI
 function transferCompanions(itemId) {
   return (state.inventory || []).filter(c => c.id !== itemId && c.movesWithItemId === itemId && Number(c.movesWithQty) > 0);
 }
+// Empty packaging bags used per bag sent: a 250 g / 125 g / 2.5 kg line takes
+// one matching empty bag (Packaged items "250GR", "125 GR", "2.5 KG BAG")
+// off stock per piece. Matched by name so it needs no setup.
+const TRANSFER_PACKAGING = {
+  '250':  /^\s*250\s*g(r|m|rams?)?\s*(bags?)?\s*$/i,
+  '125':  /^\s*125\s*g(r|m|rams?)?\s*(bags?)?\s*$/i,
+  '2500': /^\s*2[.,]5\s*kg\s*(bags?)?\s*$/i,
+};
+function transferPackagingItem(pack) {
+  const re = TRANSFER_PACKAGING[pack];
+  if (!re) return null;
+  return (state.inventory || []).find(i => i.category === 'retail_packaged' && re.test(i.name || '')) || null;
+}
 const tfItems = () => (state.inventory || []).slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''));
 
 function tfRowHTML(row, i, items) {
@@ -25867,6 +25927,7 @@ function tfRowHTML(row, i, items) {
           <option value="loose" ${row.pack === 'loose' ? 'selected' : ''}>loose (${escapeHTML(unit)})</option>
           <option value="250" ${row.pack === '250' ? 'selected' : ''}>250 g bags (pieces)</option>
           <option value="125" ${row.pack === '125' ? 'selected' : ''}>125 g bags (pieces)</option>
+          <option value="2500" ${row.pack === '2500' ? 'selected' : ''}>2.5 kg bags (pieces)</option>
         </select>
       </div>
       <div class="col-span-5 md:col-span-2">
@@ -25933,15 +25994,20 @@ function onTransferRecalc(i) {
   const pack = document.getElementById(`tf-pack-${i}`)?.value;
   const qty = dcNum(document.getElementById(`tf-qty-${i}`)?.value);
   const itemId = document.getElementById(`tf-item-${i}`)?.value;
-  const comp = (qty > 0) ? transferCompanions(itemId).map(c => `+ ${+(qty * c.movesWithQty).toFixed(2)} ${c.name}`).join(' · ') : '';
+  const bagItem = qty > 0 ? transferPackagingItem(pack) : null;
+  const comp = (qty > 0) ? [
+    ...transferCompanions(itemId).map(c => `+ ${+(qty * c.movesWithQty).toFixed(2)} ${c.name}`),
+    ...(bagItem ? [`+ ${+qty} empty ${bagItem.name}`] : []),
+  ].join(' · ') : '';
   if (!qty || qty <= 0 || pack === 'loose') { eq.textContent = comp; return; }
   const it = inventoryItemById(itemId);
   const stock = transferStockQty(it, pack, qty);
   const off = stock === qty ? '' : ` · ${+stock.toFixed(3)} ${it?.unit || 'kg'} off stock`;
-  eq.textContent = `${+qty} ${+qty === 1 ? 'piece' : 'pieces'} of ${pack}g each${off}` + (comp ? ` · ${comp}` : '');
+  eq.textContent = `${+qty} ${+qty === 1 ? 'piece' : 'pieces'} of ${pack === '2500' ? '2.5 kg' : pack + 'g'} each${off}` + (comp ? ` · ${comp}` : '');
 }
 
-function openTransferModal() {
+async function openTransferModal() {
+  await refreshInventoryQuantities();
   const items = tfItems();
   if (items.length === 0) { toast('Add an inventory item first.', 'error'); return; }
   _tfRows = [{ itemId: items[0].id, pack: 'loose', qty: '' }];
@@ -26024,6 +26090,16 @@ async function onTransferSave() {
         notes: composeTransferNote(toB, 'loose', cQty, [`with ${+line.qty} × ${line.it.name}`, notes].filter(Boolean).join(' · ')),
       });
       if (cm) compDone.push(`${cQty} ${c.name}`);
+    }
+    // Empty bags the coffee went out in (250 g / 125 g / 2.5 kg pieces).
+    const bag = transferPackagingItem(line.pack);
+    if (bag && !lineItemIds.has(bag.id)) {
+      if ((Number(bag.quantity) || 0) < line.qty) compShort.push(bag.name);
+      const bm = await logInventoryMovement(bag.id, -line.qty, {
+        type: 'transfer', branch: line.sourceBranch || null, occurredAt: date,
+        notes: composeTransferNote(toB, 'loose', line.qty, [`bags for ${+line.qty} × ${line.pack === '2500' ? '2.5 kg' : line.pack + 'g'} ${line.it.name}`, notes].filter(Boolean).join(' · ')),
+      });
+      if (bm) compDone.push(`${+line.qty} ${bag.name}`);
     }
     // If this bean+pack is mapped to a daily-count item, drop a pending
     // "incoming" for the destination branch to confirm during its count.
@@ -26119,15 +26195,25 @@ async function deleteInventoryMovement(movementId) {
     state.incomingTransfers = (state.incomingTransfers||[]).filter(x => x.id !== linked.id);
   }
 
-  const restoredQty = Math.max(0, Number(it.quantity) - Number(m.qtyDelta));
-
-  const mDel = await sb.from('inventory_movements').delete().eq('id', movementId);
-  if (mDel.error) { toast(mDel.error.message, 'error'); return; }
-  const qUpd = await sb.from('inventory_items').update({ quantity: restoredQty }).eq('id', it.id).select().single();
-  if (qUpd.error) {
-    toast('Movement deleted, but quantity update failed: ' + qUpd.error.message, 'error');
-  } else {
-    Object.assign(it, mapInventoryItemFromDb(qUpd.data));
+  // Block 127: the database deletes the movement and puts the stock back in
+  // one step, from the real current quantity. Old path until it's run.
+  let viaRpc = false;
+  if (!_invRpcMissing) {
+    const { data, error } = await sb.rpc('delete_inventory_movement', { p_movement_id: movementId });
+    if (!error) { viaRpc = true; if (data && data.item) Object.assign(it, mapInventoryItemFromDb(data.item)); }
+    else if (error.code === 'PGRST202' || /could not find the function|does not exist/i.test(error.message || '')) _invRpcMissing = true;
+    else { toast(humanizeError(error), 'error'); return; }
+  }
+  if (!viaRpc) {
+    const restoredQty = Math.max(0, Number(it.quantity) - Number(m.qtyDelta));
+    const mDel = await sb.from('inventory_movements').delete().eq('id', movementId);
+    if (mDel.error) { toast(mDel.error.message, 'error'); return; }
+    const qUpd = await sb.from('inventory_items').update({ quantity: restoredQty }).eq('id', it.id).select().single();
+    if (qUpd.error) {
+      toast('Movement deleted, but quantity update failed: ' + qUpd.error.message, 'error');
+    } else {
+      Object.assign(it, mapInventoryItemFromDb(qUpd.data));
+    }
   }
   state.inventoryMovements = state.inventoryMovements.filter(x => x.id !== movementId);
   if (m.type === 'transfer') delete state.beanTransfersCache[(m.occurredAt || '').slice(0,7)];
@@ -26980,7 +27066,8 @@ function renderRoasterBatchesSection() {
 // corrects the live quantity AND leaves a dated audit row in the item's
 // history — that ledger IS the daily tracking record (no separate table).
 // Unchanged rows write nothing, so re-counting is idempotent.
-function openShelfCountModal() {
+async function openShelfCountModal() {
+  await refreshInventoryQuantities();
   const shelf = (state.inventory || [])
     .filter(i => i.category === 'beans_roast')
     .sort((a,b) => (a.name||'').localeCompare(b.name||''));
@@ -27030,11 +27117,10 @@ function openShelfCountModal() {
       if (!el || el.value === '') continue;
       const counted = parseFloat(el.value);
       if (isNaN(counted) || counted < 0) continue;
-      const delta = counted - (Number(it.quantity) || 0);
-      if (delta === 0) continue;
-      const m = await logInventoryMovement(it.id, delta, {
+      if (counted === (Number(it.quantity) || 0)) continue;
+      const m = await logInventoryMovement(it.id, 0, {
         type: 'count', occurredAt: today, branch: it.branch || null,
-        notes: 'Daily shelf count',
+        notes: 'Daily shelf count', setTo: counted,
       });
       if (m) changed++; else failed++;
     }
@@ -27050,7 +27136,8 @@ function openShelfCountModal() {
 // daily shelf count but writes the counted figure as the item's on-hand so the
 // roaster's packaged stock stays connected to the general inventory. Each save
 // is a 'count' movement dated today, so the weekly history lives in the ledger.
-function openPackagedCountModal() {
+async function openPackagedCountModal() {
+  await refreshInventoryQuantities();
   const packaged = (state.inventory || [])
     .filter(i => i.category === 'retail_packaged')
     .sort((a,b) => (a.name||'').localeCompare(b.name||''));
@@ -27095,11 +27182,10 @@ function openPackagedCountModal() {
       if (!el || el.value === '') continue;
       const counted = parseFloat(el.value);
       if (isNaN(counted) || counted < 0) continue;
-      const delta = counted - (Number(it.quantity) || 0);
-      if (delta === 0) continue;
-      const m = await logInventoryMovement(it.id, delta, {
+      if (counted === (Number(it.quantity) || 0)) continue;
+      const m = await logInventoryMovement(it.id, 0, {
         type: 'count', occurredAt: today, branch: it.branch || null,
-        notes: 'Weekly packaged count',
+        notes: 'Weekly packaged count', setTo: counted,
       });
       if (m) changed++; else failed++;
     }

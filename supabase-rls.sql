@@ -6838,6 +6838,99 @@ ALTER TABLE public.inventory_movements
   CHECK (type IN ('adjust','count','roast','transfer','restock','sale','pickup','other'));
 
 -- =============================================================
+-- 127. INVENTORY — safe stock changes (no lost updates) + 3 decimals
+--   (a) The app used to work out the new quantity from the copy of the
+--       item it loaded on that device and write it back whole, so a
+--       device left open for hours could overwrite changes made on
+--       another device since. apply_inventory_movement() does the change
+--       inside the database: it locks the item row, applies the delta (or
+--       sets a counted value), floors at 0, writes the ledger row and the
+--       new quantity in one transaction, and returns both.
+--       delete_inventory_movement() undoes a movement the same way.
+--       SECURITY INVOKER: the caller's existing RLS still decides who may
+--       insert movements / update items.
+--   (b) quantity / qty_delta / reorder_threshold were numeric(12,2), so a
+--       125 g bag (0.125 kg) was stored as 0.13 and green-bean weights
+--       rounded too. They become numeric(14,3). Safe to re-run.
+-- =============================================================
+ALTER TABLE public.inventory_items     ALTER COLUMN quantity          TYPE numeric(14,3);
+ALTER TABLE public.inventory_items     ALTER COLUMN reorder_threshold TYPE numeric(14,3);
+ALTER TABLE public.inventory_movements ALTER COLUMN qty_delta         TYPE numeric(14,3);
+
+CREATE OR REPLACE FUNCTION public.apply_inventory_movement(
+  p_item_id     uuid,
+  p_delta       numeric,
+  p_type        text DEFAULT 'adjust',
+  p_branch      text DEFAULT NULL,
+  p_occurred_at date DEFAULT NULL,
+  p_notes       text DEFAULT NULL,
+  p_set_to      numeric DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+AS $$
+DECLARE
+  v_item   public.inventory_items;
+  v_mv     public.inventory_movements;
+  v_eff    numeric;
+  v_caller uuid;
+BEGIN
+  SELECT * INTO v_item FROM public.inventory_items WHERE id = p_item_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Inventory item % not found', p_item_id; END IF;
+
+  IF p_set_to IS NOT NULL THEN
+    v_eff := round(GREATEST(0, p_set_to), 3) - v_item.quantity;
+  ELSE
+    v_eff := GREATEST(0, v_item.quantity + round(COALESCE(p_delta, 0), 3)) - v_item.quantity;
+  END IF;
+  IF v_eff = 0 THEN
+    RETURN jsonb_build_object('movement', NULL, 'item', to_jsonb(v_item));
+  END IF;
+
+  SELECT id INTO v_caller FROM public.employees WHERE user_id = auth.uid() LIMIT 1;
+  INSERT INTO public.inventory_movements (item_id, qty_delta, type, branch, occurred_at, notes, recorded_by)
+  VALUES (p_item_id, v_eff, COALESCE(p_type, 'adjust'), COALESCE(p_branch, v_item.branch),
+          COALESCE(p_occurred_at, current_date), p_notes, v_caller)
+  RETURNING * INTO v_mv;
+
+  UPDATE public.inventory_items SET quantity = quantity + v_eff WHERE id = p_item_id
+  RETURNING * INTO v_item;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Not allowed to change the stock of this item'; END IF;
+
+  RETURN jsonb_build_object('movement', to_jsonb(v_mv), 'item', to_jsonb(v_item));
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.apply_inventory_movement(uuid, numeric, text, text, date, text, numeric) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.delete_inventory_movement(p_movement_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+AS $$
+DECLARE
+  v_mv   public.inventory_movements;
+  v_item public.inventory_items;
+BEGIN
+  SELECT * INTO v_mv FROM public.inventory_movements WHERE id = p_movement_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Movement % not found', p_movement_id; END IF;
+  SELECT * INTO v_item FROM public.inventory_items WHERE id = v_mv.item_id FOR UPDATE;
+
+  DELETE FROM public.inventory_movements WHERE id = p_movement_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Not allowed to delete this movement'; END IF;
+
+  UPDATE public.inventory_items SET quantity = GREATEST(0, quantity - v_mv.qty_delta) WHERE id = v_mv.item_id
+  RETURNING * INTO v_item;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Not allowed to change the stock of this item'; END IF;
+
+  RETURN jsonb_build_object('item', to_jsonb(v_item));
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.delete_inventory_movement(uuid) TO authenticated;
+
+-- =============================================================
 -- DONE.
 --
 -- Verification queries you can run in the SQL editor:
