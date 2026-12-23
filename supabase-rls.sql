@@ -6825,6 +6825,19 @@ CREATE TRIGGER inventory_items_drip_box_sachets
   FOR EACH ROW EXECUTE FUNCTION public.add_drip_box_sachets();
 
 -- =============================================================
+-- 126. INVENTORY MOVEMENTS — allow the 'count' type
+--   The daily shelf count and the weekly packaged count save their
+--   corrections as type 'count', but block 21's check never listed it,
+--   so every count failed with "violates check constraint". Re-create
+--   the check with 'count' added (all existing types kept). Safe to re-run.
+-- =============================================================
+ALTER TABLE public.inventory_movements
+  DROP CONSTRAINT IF EXISTS inventory_movements_type_check;
+ALTER TABLE public.inventory_movements
+  ADD CONSTRAINT inventory_movements_type_check
+  CHECK (type IN ('adjust','count','roast','transfer','restock','sale','pickup','other'));
+
+-- =============================================================
 -- DONE.
 --
 -- Verification queries you can run in the SQL editor:
