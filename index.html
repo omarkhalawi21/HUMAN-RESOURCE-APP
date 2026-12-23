@@ -18689,11 +18689,7 @@ const OFFER_LETTER_DEFAULTS = {
   ticketsEvery:  '2 years',
   tickets:       'Provided by Hassad Roastery',
   transport:     'Provided by Hassad Roastery',
-  meals:         'Not provided separately',
-  sponsorship:   '',
-  probation:     '90 days',
   paidLeave:     '',
-  startDate:     '',
   overtime:      '',
   replacesDate:  '',
   location:      'Saudi Arabia – Khobar City or Dammam City',
@@ -18704,7 +18700,7 @@ const OFFER_LETTER_DEFAULTS = {
 const OFFER_LETTER_KEY = 'hassad_offer_letter_terms';
 // Per-candidate fields: never remembered, so they don't carry over to the
 // next person's letter.
-const OFFER_LETTER_ONE_OFF = ['sponsorship', 'paidLeave', 'startDate', 'overtime', 'replacesDate'];
+const OFFER_LETTER_ONE_OFF = ['paidLeave', 'overtime', 'replacesDate'];
 function offerLetterTerms() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(OFFER_LETTER_KEY) || '{}') || {}; } catch (_) {}
@@ -18736,30 +18732,26 @@ function openOfferLetterModal(applicationId) {
       ${field('ol-medical', 'Medical insurance', d.medical)}
       ${field('ol-accommodation', 'Accommodation', d.accommodation)}
       ${field('ol-transport', 'Transportation (daily)', d.transport)}
-      ${field('ol-meals', 'Meals', d.meals)}
       ${field('ol-tickets-every', 'Tickets — every', d.ticketsEvery)}
       ${field('ol-tickets', 'Tickets', d.tickets)}
-      <div class="col-span-2">${field('ol-sponsorship', 'Sponsorship transfer fees (optional — transfers only)', d.sponsorship, 'placeholder="e.g. Paid by Hassad Roastery"')}</div>
       <div class="col-span-2"><label class="label">Location</label><input id="ol-location" class="input" value="${escapeHTML(d.location)}"></div>
       ${field('ol-hours', 'Working hours', d.hours)}
       ${field('ol-offday', 'Off day', d.offDay)}
       ${field('ol-contract', 'Contract length', d.contract)}
-      ${field('ol-probation', 'Probation period', d.probation)}
       <div class="col-span-2"><label class="label label-required">Paid leave</label><input id="ol-paid-leave" class="input" value="${escapeHTML(d.paidLeave)}" placeholder="e.g. 42 days on completion of the 2-year contract"></div>
-      <div class="col-span-2">${field('ol-start', 'Start date (a date or a condition)', d.startDate, 'placeholder="e.g. 1 February 2027, or as soon as the Qiwa sponsorship transfer is finalized"')}</div>
       ${field('ol-overtime', 'Overtime (optional)', d.overtime)}
       ${field('ol-replaces', 'Replaces letter dated (optional)', d.replacesDate, 'placeholder="e.g. 23 December 2026"')}
     </div>
-    <p class="text-xs text-slate-500 mt-4">Leave a line empty to drop it from the letter. The standard terms are remembered on this device for the next letter; sponsorship fees, paid leave, start date, overtime and "replaces" are not.</p>
+    <p class="text-xs text-slate-500 mt-4">Leave a line empty to drop it from the letter. The standard terms are remembered on this device for the next letter; paid leave, overtime and "replaces" are not.</p>
   `;
   openModal('Offer letter', form, async () => {
     const v = id => ($('#' + id)?.value || '').trim();
     const o = {
       title: v('ol-title'), name: v('ol-name'), position: v('ol-position'), salary: v('ol-salary'), company: v('ol-company') || OFFER_LETTER_DEFAULTS.company,
       medical: v('ol-medical'), accommodation: v('ol-accommodation'), ticketsEvery: v('ol-tickets-every'), tickets: v('ol-tickets'),
-      transport: v('ol-transport'), meals: v('ol-meals'), sponsorship: v('ol-sponsorship'),
+      transport: v('ol-transport'),
       location: v('ol-location'), hours: v('ol-hours'), offDay: v('ol-offday'), contract: v('ol-contract'),
-      probation: v('ol-probation'), paidLeave: v('ol-paid-leave'), startDate: v('ol-start'), overtime: v('ol-overtime'),
+      paidLeave: v('ol-paid-leave'), overtime: v('ol-overtime'),
       replacesDate: v('ol-replaces'),
     };
     if (!o.name) { toast('Candidate name required', 'error'); return false; }
@@ -18782,13 +18774,11 @@ async function printOfferLetter(o) {
     ['Medical Insurance', o.medical],
     ['Accommodation', o.accommodation],
     ['Transportation (daily)', o.transport],
-    ['Meals', o.meals],
     ['Tickets' + (o.ticketsEvery ? ` (Every ${o.ticketsEvery})` : ''), o.tickets],
-    ['Sponsorship Transfer Fees', o.sponsorship],
   ].filter(r => r[1]);
   const terms = [
     ['Position', o.position], ['Location', o.location], ['Working Hours', o.hours], ['Off Day', o.offDay], ['Contract', o.contract],
-    ['Probation Period', o.probation], ['Paid Leave', o.paidLeave], ['Start Date', o.startDate], ['Overtime', o.overtime],
+    ['Paid Leave', o.paidLeave], ['Overtime', o.overtime],
   ].filter(r => r[1]);
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Offer Letter — ${escapeHTML(o.name)}</title>
   <style>
