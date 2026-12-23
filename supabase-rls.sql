@@ -6772,6 +6772,24 @@ $$;
 GRANT EXECUTE ON FUNCTION public.cancel_leave_request(uuid) TO authenticated;
 
 -- =============================================================
+-- 125. COMPANION STOCK ON TRANSFERS (e.g. sachets with drip boxes)
+--   An inventory item can be linked to another item it travels with:
+--   every roaster transfer of moves_with_item_id also takes
+--   moves_with_qty of this item off stock (per 1 of the linked item).
+--   Set from the item's edit form. Inherits inventory_items' existing
+--   RLS (no new policies). Safe to re-run.
+-- =============================================================
+ALTER TABLE public.inventory_items
+  ADD COLUMN IF NOT EXISTS moves_with_item_id uuid REFERENCES public.inventory_items(id) ON DELETE SET NULL;
+ALTER TABLE public.inventory_items
+  ADD COLUMN IF NOT EXISTS moves_with_qty numeric;
+ALTER TABLE public.inventory_items
+  DROP CONSTRAINT IF EXISTS inventory_items_moves_with_chk;
+ALTER TABLE public.inventory_items
+  ADD CONSTRAINT inventory_items_moves_with_chk
+  CHECK (moves_with_item_id IS NULL OR (moves_with_item_id <> id AND moves_with_qty > 0));
+
+-- =============================================================
 -- DONE.
 --
 -- Verification queries you can run in the SQL editor:

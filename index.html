@@ -2646,6 +2646,11 @@ function mapInventoryItemFromDb(r) {
     branch: r.branch || '',
     notes: r.notes || '',
     dcMap: r.dc_map || null,
+    // Companion stock (block 125): this item leaves with every transfer of
+    // movesWithItemId, movesWithQty of it per 1 of that item (e.g. sachets
+    // per drip box). undefined = column not there yet.
+    movesWithItemId: ('moves_with_item_id' in r) ? (r.moves_with_item_id || null) : undefined,
+    movesWithQty: ('moves_with_qty' in r) ? (r.moves_with_qty == null ? null : Number(r.moves_with_qty)) : undefined,
     serialPrefix: r.serial_prefix || '',
     archivedAt: r.archived_at || null,
     createdBy: r.created_by,
@@ -2817,6 +2822,10 @@ function inventoryItemToDb(i) {
     branch: i.branch || null,
     notes: i.notes || null,
     dc_map: i.dcMap || null,
+    ...(i.movesWithItemId !== undefined ? {
+      moves_with_item_id: i.movesWithItemId || null,
+      moves_with_qty: i.movesWithItemId && Number(i.movesWithQty) > 0 ? Number(i.movesWithQty) : null,
+    } : {}),
     serial_prefix: (i.serialPrefix || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '') || null,
     created_by: i.createdBy || null,
   };
@@ -24435,7 +24444,7 @@ const INVENTORY_CATEGORIES = {
   office:       { label: 'Office',               icon: 'file' },
   other:        { label: 'Other',                icon: 'box' },
 };
-const INVENTORY_UNITS = ['units','kg','g','L','mL','box','pack','bag'];
+const INVENTORY_UNITS = ['units','kg','g','L','mL','box','pack','bag','sachet'];
 
 let inventoryFilter = { category:'all', branch:'all', q:'', lowStock:false };
 let _inventoryFilterTimer = null;
@@ -25171,6 +25180,24 @@ function openInventoryItemModal(id, defaults = {}) {
         <label class="label">Notes (optional)</label>
         <textarea id="inv-notes" class="input" rows="2" placeholder="storage location, lot number, etc.">${escapeHTML(editing?.notes||'')}</textarea>
       </div>
+      ${hasMovesWithCol() ? `
+      <div class="border-t border-slate-100 pt-4">
+        <label class="label">Goes out with transfers of… (optional)</label>
+        <div class="text-[11px] text-slate-500 -mt-1 mb-2">For stock that travels with another item, e.g. sachets with a drip box. Every roaster transfer of that item then takes this many of this item off stock too.</div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="md:col-span-2">
+            <select id="inv-mw-item" class="input">
+              <option value="">— not linked —</option>
+              ${(state.inventory||[]).filter(o => o.id !== editing?.id).slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(o =>
+                `<option value="${o.id}" ${initial.movesWithItemId===o.id?'selected':''}>${escapeHTML(o.name)}${o.branch?' · '+escapeHTML(o.branch):''}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <input id="inv-mw-qty" type="number" min="0" step="any" class="input" placeholder="how many per 1" value="${initial.movesWithQty ?? ''}">
+            <div class="text-[10px] text-slate-500 mt-1">of this item per 1 of the linked item</div>
+          </div>
+        </div>
+      </div>` : ''}
       ${dcItems.length ? `
       <div class="border-t border-slate-100 pt-4">
         <label class="label">When transferred, count as…</label>
@@ -25216,6 +25243,13 @@ function openInventoryItemModal(id, defaults = {}) {
       if (el && el.value) dcMap[p] = el.value;
     });
     data.dcMap = Object.keys(dcMap).length ? dcMap : null;
+    if ($('#inv-mw-item')) {
+      const mwItem = $('#inv-mw-item').value || null;
+      const mwQty = parseFloat($('#inv-mw-qty').value);
+      if (mwItem && !(mwQty > 0)) { toast('Enter how many go out per 1 of the linked item', 'error'); return false; }
+      data.movesWithItemId = mwItem;
+      data.movesWithQty = mwItem ? mwQty : null;
+    }
     const dbRow = inventoryItemToDb(data);
     if (editing) {
       const { data: row, error } = await sb.from('inventory_items').update(dbRow).eq('id', editing.id).select().single();
@@ -25800,6 +25834,13 @@ let _tfRows = null;
 const TRANSFER_ORIGIN = 'ROASTERY';
 const TRANSFER_DESTINATIONS = ['KHOBAR', 'RAYYAN', 'FAISALIYAH'];
 
+// True once block 125 has added inventory_items.moves_with_item_id.
+const hasMovesWithCol = () => (state.inventory || []).some(i => i.movesWithItemId !== undefined);
+// Items that leave with every transfer of `itemId` (e.g. a drip box's
+// sachets), with how many go per 1 of it.
+function transferCompanions(itemId) {
+  return (state.inventory || []).filter(c => c.id !== itemId && c.movesWithItemId === itemId && Number(c.movesWithQty) > 0);
+}
 const tfItems = () => (state.inventory || []).slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''));
 
 function tfRowHTML(row, i, items) {
@@ -25885,11 +25926,13 @@ function onTransferRecalc(i) {
   if (!eq) return;
   const pack = document.getElementById(`tf-pack-${i}`)?.value;
   const qty = dcNum(document.getElementById(`tf-qty-${i}`)?.value);
-  if (!qty || qty <= 0 || pack === 'loose') { eq.textContent = ''; return; }
-  const it = inventoryItemById(document.getElementById(`tf-item-${i}`)?.value);
+  const itemId = document.getElementById(`tf-item-${i}`)?.value;
+  const comp = (qty > 0) ? transferCompanions(itemId).map(c => `+ ${+(qty * c.movesWithQty).toFixed(2)} ${c.name}`).join(' · ') : '';
+  if (!qty || qty <= 0 || pack === 'loose') { eq.textContent = comp; return; }
+  const it = inventoryItemById(itemId);
   const stock = transferStockQty(it, pack, qty);
   const off = stock === qty ? '' : ` · ${+stock.toFixed(3)} ${it?.unit || 'kg'} off stock`;
-  eq.textContent = `${+qty} ${+qty === 1 ? 'piece' : 'pieces'} of ${pack}g each${off}`;
+  eq.textContent = `${+qty} ${+qty === 1 ? 'piece' : 'pieces'} of ${pack}g each${off}` + (comp ? ` · ${comp}` : '');
 }
 
 function openTransferModal() {
@@ -25959,9 +26002,23 @@ async function onTransferSave() {
   const me = currentEmployee();
   const failed = [];
   let posted = 0;
+  const lineItemIds = new Set(lines.map(l => l.it.id));
+  const compDone = [], compShort = [];
   for (const line of lines) {
     const m = await logTransfer(line.it.id, line.qty, line.sourceBranch, toB, { occurredAt: date, pack: line.pack, notes });
     if (!m) { failed.push(line.row); continue; }
+    // Companion stock (e.g. sachets with a drip box) leaves too — unless it's
+    // already its own line in this transfer, so it isn't taken off twice.
+    for (const c of transferCompanions(line.it.id)) {
+      if (lineItemIds.has(c.id)) continue;
+      const cQty = +(line.qty * c.movesWithQty).toFixed(2);
+      if ((Number(c.quantity) || 0) < cQty) compShort.push(c.name);
+      const cm = await logInventoryMovement(c.id, -cQty, {
+        type: 'transfer', branch: line.sourceBranch || null, occurredAt: date,
+        notes: composeTransferNote(toB, 'loose', cQty, [`with ${+line.qty} × ${line.it.name}`, notes].filter(Boolean).join(' · ')),
+      });
+      if (cm) compDone.push(`${cQty} ${c.name}`);
+    }
     // If this bean+pack is mapped to a daily-count item, drop a pending
     // "incoming" for the destination branch to confirm during its count.
     const dcItemId = line.it.dcMap && typeof line.it.dcMap === 'object' ? line.it.dcMap[line.pack] : null;
@@ -25980,12 +26037,16 @@ async function onTransferSave() {
 
   render();
   const okCount = lines.length - failed.length;
-  const tail = posted ? ` · ${posted} pending in ${toB}'s daily count` : '';
+  const tail = (posted ? ` · ${posted} pending in ${toB}'s daily count` : '') + (compDone.length ? ` · also out: ${compDone.join(', ')}` : '');
   if (failed.length) {
     _tfRows = failed; // keep only what didn't go through, to fix and retry
     tfPaint();
     toast(`${okCount} of ${lines.length} logged → ${toB}${tail}. ${failed.length} left — check the stock on hand.`, 'error');
     return false;
+  }
+  if (compShort.length) {
+    toast(`${okCount} transfer${okCount === 1 ? '' : 's'} logged → ${toB}${tail}. Not enough ${compShort.join(', ')} on hand — taken down to 0; recount it in the weekly packaged count.`, 'error');
+    return true;
   }
   toast(`${okCount} transfer${okCount === 1 ? '' : 's'} logged → ${toB}${tail}`, 'success');
   return true;
