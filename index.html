@@ -324,6 +324,7 @@ const ICONS = {
   upload:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>`,
   plane:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>`,
   star:     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
+  gift:     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>`,
   receipt:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 2V2l-1 2-3-2-3 2-3-2-3 2-3-2z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>`,
   box:      `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>`,
   minus:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
@@ -660,6 +661,9 @@ const I18N = {
     fl_print_pdf: "Print or Save as PDF",
     fl_product: "Product",
     fl_product_mix: "Product mix",
+    fl_mix_whole_day_note: "Products sold are the whole day's Foodics sales, entered once on the evening shift. Foodics can't split them into morning and evening.",
+    fl_mix_pending_note: "Today's sales arrive when the evening shift enters the product mix. Until then, theoretical usage stays blank.",
+    fl_mix_on_evening: "Product mix is entered on the evening shift, for the whole day.",
     fl_product_name: "Product name",
     fl_products_sold: "Products sold · last 14 days",
     fl_purchased: "Purchased",
@@ -1096,6 +1100,9 @@ const I18N = {
     fl_print_pdf: "طباعة أو حفظ PDF",
     fl_product: "المنتج",
     fl_product_mix: "مبيعات المنتجات",
+    fl_mix_whole_day_note: "المنتجات المباعة هي مبيعات اليوم كاملًا من فودكس، وتُدخل مرة واحدة في الوردية المسائية. لا يمكن لفودكس تقسيمها بين الصباح والمساء.",
+    fl_mix_pending_note: "تظهر مبيعات اليوم عندما تُدخل الوردية المسائية مبيعات المنتجات. وحتى ذلك الحين يبقى الاستهلاك النظري فارغًا.",
+    fl_mix_on_evening: "تُدخل مبيعات المنتجات في الوردية المسائية لليوم كاملًا.",
     fl_product_name: "اسم المنتج",
     fl_products_sold: "المنتجات المباعة · آخر ١٤ يومًا",
     fl_purchased: "المشترى",
@@ -1280,6 +1287,7 @@ function emptyState() {
     suppliers: [],          // [{ id, name, contactName, phone, email, notes, createdBy, createdAt, updatedAt }]
     inventoryMovements: [], // [{ id, itemId, qtyDelta, type, branch, occurredAt, notes, recordedBy, createdAt }]
     maintenance: [],        // [{ id, title, description, branch, location, asset, assetId, priority, status, reportedBy, assignedTo, resolution, resolvedAt, photoMime, photoSize, photoDataUrl, createdAt, updatedAt }]
+    leaveGrants: [],        // annual-leave grants (block 122): [{ id, employeeId, kind, grantedOn, expiresOn, days, remaining, expired }]
     purchaseRequests: [],   // branch purchase requests (block 109): [{ id, item, description, branch, quantity, priority, status, neededBy, estCost, supplier, actualCost, receivedQty, receivedNotes, requestedBy, orderedBy, orderedAt, receivedBy, receivedAt, notes, createdAt, updatedAt }] — Requested → Ordered → Received
     maintenanceDuties: [],  // recurring assignable duties (block 103): [{ id, title, description, assignedTo, department, recurrence, startDate, recurrenceUntil, active, createdBy, createdAt }]
     maintenanceDutyLogs: [],// per-occurrence completion records: [{ id, dutyId, occurrenceDate, completedAt, completedBy, note, photoDataUrl, photoMime, photoSize }]
@@ -1361,6 +1369,46 @@ function decorateExtras(x) {
 // fresh defaults object. (Render paths used to lazily INSERT here,
 // which silently grew localStorage; with Supabase that would mean
 // surprise network writes during render.)
+// True once SQL block 123 has added employee_extras.date_of_birth.
+const hasDobCol = () => Object.values(state.empExtras || {}).some(x => x.dateOfBirth !== undefined);
+// Whole years from a YYYY-MM-DD birth date to today.
+function ageFromDob(dob) {
+  if (!dob) return null;
+  const [y, m, d] = dob.split('-').map(Number);
+  const now = new Date();
+  let age = now.getFullYear() - y;
+  if (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d)) age--;
+  return age >= 0 ? age : null;
+}
+// Next birthday on or after today for a YYYY-MM-DD birth date:
+// { date, days, age } (age = the age they turn). 29 Feb birthdays fall on
+// 28 Feb in non-leap years. UTC date math, like the week helpers.
+function nextBirthday(dob, today = todayISO()) {
+  if (!dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return null;
+  const [by, bm, bd] = dob.split('-').map(Number);
+  const [ty] = today.split('-').map(Number);
+  const onYear = y => {
+    const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    const d = (bm === 2 && bd === 29 && !leap) ? 28 : bd;
+    return `${y}-${String(bm).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+  };
+  let y = ty, date = onYear(y);
+  if (date < today) { y++; date = onYear(y); }
+  const days = Math.round((Date.UTC(...date.split('-').map((n,i)=>i===1?n-1:+n)) - Date.UTC(...today.split('-').map((n,i)=>i===1?n-1:+n))) / 86400000);
+  return { date, days, age: y - by };
+}
+// Active staff (no branch devices) with a birthday in the next `within`
+// days (0 = today only), soonest first. Needs employee_extras.date_of_birth,
+// which only admin / HR (and each employee for themselves) can read.
+function upcomingBirthdays(within = 6) {
+  const out = [];
+  for (const e of (state.employees||[])) {
+    if (e.status !== 'active' || e.systemRole === 'branch_device') continue;
+    const nb = nextBirthday(getEmpExtras(e.id).dateOfBirth);
+    if (nb && nb.days <= within) out.push({ e, ...nb });
+  }
+  return out.sort((a,b) => a.days - b.days || (a.e.firstName||'').localeCompare(b.e.firstName||''));
+}
 function getEmpExtras(id) {
   return state.empExtras[id] || emptyExtras();
 }
@@ -1420,7 +1468,7 @@ function expiryStatus(dateStr) {
 // because its renewal takes longer. An already-expired doc (negative days)
 // always reminds. Keyed by the labels used at the notification sites
 // ('IQAMA' / 'Baladiya'); anything unlisted falls back to 30 days.
-const DOC_REMINDER_WINDOW = { IQAMA: 5, Baladiya: 60 };
+const DOC_REMINDER_WINDOW = { IQAMA: 5, Baladiya: 60, Contract: 60 };
 function docNeedsReminder(docLabel, days) {
   return days !== null && days <= (DOC_REMINDER_WINDOW[docLabel] ?? 30);
 }
@@ -1927,6 +1975,10 @@ function mapEmployeeFromDb(r) {
     avatarColor: r.avatar_color || '#871e2d',
     photo: r.photo,
     leave_annual: r.leave_annual, leave_sick: r.leave_sick, leave_personal: r.leave_personal,
+    // Contract length drives annual-leave grants (block 122). null = column
+    // not there yet (SQL not run), so employeeToDb leaves it out.
+    contractYears: r.contract_years == null ? null : (Number(r.contract_years) === 2 ? 2 : 1),
+    leaveGrantsSince: r.leave_grants_since || null,
     consentAt:      r.consent_at,
     consentVersion: r.consent_version,
     consentGps:     r.consent_gps,
@@ -1950,6 +2002,8 @@ function employeeToDb(e) {
     // (the column would otherwise not exist). Owner saves require the column,
     // which ships in the same block that adds the 'owner' role.
     ...(sysRole === 'owner' ? { allowed_pages: Array.isArray(e.allowedPages) ? e.allowedPages : [] } : {}),
+    // Only sent once block 122 has added the column (contractYears is null before).
+    ...(e.contractYears != null ? { contract_years: Number(e.contractYears) === 2 ? 2 : 1 } : {}),
     // Validate avatarColor on write — stored XSS defence-in-depth.
     avatar_color: safeAvatarColor(e.avatarColor), photo: e.photo,
   };
@@ -1980,6 +2034,154 @@ function branchToDb(b) {
     is_head_office: !!b.isHeadOffice,
   };
 }
+function mapLeaveGrantFromDb(r) {
+  return {
+    id: r.id, employeeId: r.employee_id, kind: r.kind,
+    grantedOn: r.granted_on, expiresOn: r.expires_on,
+    days: Number(r.days) || 0, remaining: Number(r.remaining) || 0, expired: Number(r.expired) || 0,
+  };
+}
+
+/* ---- Annual leave automation (SQL block 122) ----
+   Days arrive as grants: 1-year contract = 21 days every hire anniversary,
+   2-year contract = 42 days every 2nd anniversary. Each grant expires 2
+   years after it is given; leave is taken from the oldest grant first.
+   The database does the work (apply_annual_leave_grants, run on load and
+   daily); these helpers only describe it on screen. */
+const ANNUAL_DAYS_PER_YEAR = 21;
+function addYearsISO(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y + n, m - 1, d));
+  if (dt.getUTCMonth() !== m - 1) dt.setUTCDate(0); // 29 Feb → 28 Feb
+  return dt.toISOString().slice(0, 10);
+}
+function annualLeaveInfo(e) {
+  if (!e) return null;
+  const cy = e.contractYears === 2 ? 2 : 1;
+  const today = todayISO();
+  let next = null;
+  if (e.hireDate) {
+    const since = e.leaveGrantsSince || e.hireDate;
+    for (let k = 1; k < 100; k++) {
+      const d = addYearsISO(e.hireDate, k * cy);
+      if (d > today && d > since) { next = d; break; }
+    }
+  }
+  const live = (state.leaveGrants || [])
+    .filter(g => g.employeeId === e.id && g.remaining > 0 && g.expiresOn > today)
+    .sort((a, b) => a.expiresOn.localeCompare(b.expiresOn));
+  return {
+    contractYears: cy,
+    perGrant: ANNUAL_DAYS_PER_YEAR * cy,
+    nextDate: next,
+    expiring: live[0] ? { days: +live[0].remaining.toFixed(2), date: live[0].expiresOn } : null,
+  };
+}
+// Year-by-year annual leave record for one employee, one row per leave year
+// (joining-date anniversary to the day before the next). Rows start at the
+// year the automation took over (leave_grants_since): before that only the
+// switch-on balance is known. Given = grants dated in that year (the first
+// row's includes the switch-on balance); Taken = approved annual leave,
+// counted in the year it was APPROVED (that's when days come off); Expired =
+// days that lapsed that year. Balance runs on from the row above.
+function annualLeaveRecord(e) {
+  if (!e || !e.hireDate) return [];
+  const today = todayISO();
+  const since = e.leaveGrantsSince || e.hireDate;
+  const grants = (state.leaveGrants || []).filter(g => g.employeeId === e.id);
+  const taken = (state.leaveRequests || []).filter(r => r.employeeId === e.id && r.type === 'annual' && r.status === 'approved' && r.decidedAt && r.decidedAt >= since);
+  const rows = [];
+  let bal = 0;
+  for (let k = 0; k < 100; k++) {
+    const from = addYearsISO(e.hireDate, k), next = addYearsISO(e.hireDate, k + 1);
+    if (from > today) break;
+    if (next <= since) continue;
+    const inYear = d => d >= from && d < next;
+    const given = grants.filter(g => inYear(g.grantedOn)).reduce((a, g) => a + g.days, 0);
+    const used = taken.filter(r => inYear(r.decidedAt)).reduce((a, r) => a + (Number(r.days) || 0), 0);
+    const expired = grants.filter(g => g.expired && inYear(g.expiresOn)).reduce((a, g) => a + g.expired, 0);
+    bal = Math.max(0, bal + given - used - expired);
+    const to = new Date(Date.parse(next + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+    rows.push({ from, to, given, used, expired, balance: +bal.toFixed(2), current: inYear(today), requests: taken.filter(r => inYear(r.decidedAt)) });
+  }
+  return rows;
+}
+function annualLeaveRecordHTML(e, currentBalance) {
+  const rows = annualLeaveRecord(e);
+  const n = v => v ? +(+v).toFixed(2) : '—';
+  const body = rows.length ? rows.slice().reverse().map(r => `
+      <tr class="border-t border-slate-100 ${r.current ? 'bg-brand-50/40' : ''}">
+        <td class="py-2 pr-2 text-slate-700 whitespace-nowrap">${escapeHTML(fmtDate(r.from))} – ${escapeHTML(fmtDate(r.to))}${r.current ? ' <span class="badge badge-blue !px-1.5 !py-0">now</span>' : ''}
+          ${r.requests.length ? `<div class="text-[11px] text-slate-400 mt-0.5">${r.requests.map(q => `${escapeHTML(fmtDate(q.startDate))} → ${escapeHTML(fmtDate(q.endDate))} (${Number(q.days) || 0}d)`).join(' · ')}</div>` : ''}</td>
+        <td class="py-2 px-2 text-right tabular-nums text-emerald-700">${r.given ? '+' + n(r.given) : '—'}</td>
+        <td class="py-2 px-2 text-right tabular-nums text-rose-700">${r.used ? '−' + n(r.used) : '—'}</td>
+        <td class="py-2 px-2 text-right tabular-nums text-slate-500">${r.expired ? '−' + n(r.expired) : '—'}</td>
+        <td class="py-2 pl-2 text-right tabular-nums font-semibold text-slate-900">${r.balance}</td>
+      </tr>`).join('')
+    : `<tr><td colspan="5" class="py-4 text-center text-slate-400 text-sm">${e.hireDate ? 'No leave year yet.' : 'Add a joining date to start the record.'}</td></tr>`;
+  return `
+        <div class="bg-white rounded-2xl shadow-card p-5">
+          <div class="flex items-center justify-between mb-1 gap-2">
+            <h3 class="font-display text-base font-semibold text-slate-900">${icon('calendar','w-4 h-4 inline text-emerald-600')} Annual leave record</h3>
+            <span class="badge badge-blue">${+(+(currentBalance || 0)).toFixed(2)} days now</span>
+          </div>
+          ${annualLeaveHintHTML(e)}
+          <div class="overflow-x-auto mt-3"><table class="w-full text-sm">
+            <thead><tr class="text-[10px] uppercase tracking-wider text-slate-400">
+              <th class="py-1 pr-2 text-left font-semibold">Leave year</th>
+              <th class="py-1 px-2 text-right font-semibold">Given</th>
+              <th class="py-1 px-2 text-right font-semibold">Taken</th>
+              <th class="py-1 px-2 text-right font-semibold">Expired</th>
+              <th class="py-1 pl-2 text-right font-semibold">Balance</th>
+            </tr></thead>
+            <tbody>${body}</tbody>
+          </table></div>
+        </div>`;
+}
+// Unused annual leave about to lapse: live grants (days left, not yet
+// expired) whose expiry is within LEAVE_EXPIRY_REMIND_DAYS, for active staff.
+// A grant lapses ON expiresOn, so `days` is how long they have left to use it.
+const LEAVE_EXPIRY_REMIND_DAYS = 60;
+function expiringLeaveGrants(within = LEAVE_EXPIRY_REMIND_DAYS) {
+  const today = todayISO();
+  return (state.leaveGrants || [])
+    .filter(g => g.remaining > 0 && g.expiresOn > today)
+    .map(g => ({ g, e: getEmployee(g.employeeId), days: daysUntil(g.expiresOn) }))
+    .filter(x => x.e && x.e.status === 'active' && x.e.systemRole !== 'branch_device' && x.days != null && x.days <= within)
+    .sort((a, b) => a.days - b.days);
+}
+// True once block 122 has added employees.contract_years.
+const hasContractCol = () => (state.employees || []).some(x => x.contractYears != null);
+// After an approval/cancellation the trigger moved days between grants —
+// re-read this employee's grants so the expiry hint stays right.
+async function refreshLeaveGrants(employeeId) {
+  const { data, error } = await sb.from('leave_grants').select('*').eq('employee_id', employeeId).order('granted_on');
+  if (error) return;
+  state.leaveGrants = (state.leaveGrants || []).filter(g => g.employeeId !== employeeId).concat((data || []).map(mapLeaveGrantFromDb));
+}
+// Next contract renewal: contracts run from the joining date in blocks of
+// contract_years (block 122), so the next end is the first such anniversary
+// on or after today. null until the joining date and contract length exist.
+function contractRenewal(e) {
+  if (!e || !e.hireDate || e.contractYears == null) return null;
+  const cy = e.contractYears === 2 ? 2 : 1;
+  const today = todayISO();
+  for (let k = 1; k < 100; k++) {
+    const d = addYearsISO(e.hireDate, k * cy);
+    if (d >= today) return { date: d, days: daysUntil(d), years: cy };
+  }
+  return null;
+}
+// One line under an annual balance: next grant + oldest days' expiry.
+function annualLeaveHintHTML(e) {
+  const info = annualLeaveInfo(e);
+  if (!info || e.contractYears == null) return '';
+  const parts = [`${info.contractYears}-year contract`];
+  if (info.nextDate) parts.push(`+${info.perGrant} days on ${fmtDate(info.nextDate)}`);
+  if (info.expiring) parts.push(`${info.expiring.days} day${info.expiring.days === 1 ? '' : 's'} expire ${fmtDate(info.expiring.date)}`);
+  return `<div class="text-[11px] text-slate-500 mt-1">${parts.map(escapeHTML).join(' · ')}</div>`;
+}
+
 function mapLeaveFromDb(r) {
   return {
     id: r.id, employeeId: r.employee_id, type: r.leave_type,
@@ -2444,6 +2646,11 @@ function mapInventoryItemFromDb(r) {
     branch: r.branch || '',
     notes: r.notes || '',
     dcMap: r.dc_map || null,
+    // Companion stock (block 125): this item leaves with every transfer of
+    // movesWithItemId, movesWithQty of it per 1 of that item (e.g. sachets
+    // per drip box). undefined = column not there yet.
+    movesWithItemId: ('moves_with_item_id' in r) ? (r.moves_with_item_id || null) : undefined,
+    movesWithQty: ('moves_with_qty' in r) ? (r.moves_with_qty == null ? null : Number(r.moves_with_qty)) : undefined,
     serialPrefix: r.serial_prefix || '',
     archivedAt: r.archived_at || null,
     createdBy: r.created_by,
@@ -2615,6 +2822,10 @@ function inventoryItemToDb(i) {
     branch: i.branch || null,
     notes: i.notes || null,
     dc_map: i.dcMap || null,
+    ...(i.movesWithItemId !== undefined ? {
+      moves_with_item_id: i.movesWithItemId || null,
+      moves_with_qty: i.movesWithItemId && Number(i.movesWithQty) > 0 ? Number(i.movesWithQty) : null,
+    } : {}),
     serial_prefix: (i.serialPrefix || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '') || null,
     created_by: i.createdBy || null,
   };
@@ -2867,6 +3078,8 @@ function mapExtrasFromDb(r) {
     branch:      r.branch || '',
     nationality: r.nationality || '',
     dailyHours:  r.daily_hours == null ? null : Number(r.daily_hours),
+    // undefined = column not there yet (SQL block 123 not run) → not saved.
+    dateOfBirth: ('date_of_birth' in r) ? (r.date_of_birth || '') : undefined,
   };
   // Ensure all 7 days present and well-formed
   for (let i=0;i<7;i++) {
@@ -2891,6 +3104,7 @@ function extrasToDb(empId, x) {
     branch:          x.branch          || null,
     nationality:     x.nationality     || null,
     daily_hours:     (x.dailyHours != null && Number(x.dailyHours) > 0) ? Number(x.dailyHours) : null,
+    ...(x.dateOfBirth !== undefined ? { date_of_birth: x.dateOfBirth || null } : {}),
   };
 }
 
@@ -2955,6 +3169,7 @@ async function loadBranchDeviceData() {
   }));
 }
 
+let _leaveGrantsApplied = false;
 async function loadAll() {
   isLoadingData = true;
   try {
@@ -2972,6 +3187,14 @@ async function loadAll() {
         return; // finally{} still resets isLoadingData
       }
     }
+    // Annual leave (block 122): add any anniversary grants that fell due and
+    // expire old ones BEFORE employees load, so balances are current. Once per
+    // session; idempotent server-side, and harmless if block 122 isn't run yet.
+    if (!_leaveGrantsApplied) {
+      _leaveGrantsApplied = true;
+      const { error: lgErr } = await sb.rpc('apply_annual_leave_grants');
+      if (lgErr) console.warn('apply_annual_leave_grants:', lgErr.message);
+    }
     const attendanceCutoff = new Date(Date.now() - ATTENDANCE_BULK_LOAD_DAYS*86400000).toISOString().slice(0,10);
     // Cross-branch alerts card: short week lookbacks (latest per
     // item/branch is derived in JS). Bounded — weeks × 3 branches ×
@@ -2979,7 +3202,7 @@ async function loadAll() {
     const alertWeeklyCutoff = new Date(Date.now() - 28*86400000).toISOString().slice(0,10);
     const alertExpiryCutoff = new Date(Date.now() - 56*86400000).toISOString().slice(0,10);
     const [companyR, employeesR, attendanceR, leaveR, payrollR, branchesR,
-           warningsR, advancesR, certificatesR, archiveR, receiptsR, inventoryR, maintenanceR, extrasR, movementsR, suppliersR, assetsR, dailyCountItemsR, dailyCountsTodayR, incomingTransfersR, weeklyCountItemsR, expiryCheckItemsR, alertWeeklyR, alertExpiryR, bakeryProductsR, bakeryIngredientsR, holidaysR, deductionsR, tasksR, checklistsR, todoListsR, applicationsR, leaveTravelR, inventoryDrinksR, inventoryOwnersR, signedDocumentsR, roastBatchesR, b2bInvoicesR, taskGroupsR, taskBoardsR, mktProjectsR, mktBoardsR, mktListsR, mktItemsR, mktItemMembersR, mktAttachmentsR, mktBudgetR, mktExpensesR, meetingsR, maintenanceDutiesR, maintenanceDutyLogsR, marketingCompletionsR, purchaseRequestsR] = await Promise.all([
+           warningsR, advancesR, certificatesR, archiveR, receiptsR, inventoryR, maintenanceR, extrasR, movementsR, suppliersR, assetsR, dailyCountItemsR, dailyCountsTodayR, incomingTransfersR, weeklyCountItemsR, expiryCheckItemsR, alertWeeklyR, alertExpiryR, bakeryProductsR, bakeryIngredientsR, holidaysR, deductionsR, tasksR, checklistsR, todoListsR, applicationsR, leaveTravelR, inventoryDrinksR, inventoryOwnersR, signedDocumentsR, roastBatchesR, b2bInvoicesR, taskGroupsR, taskBoardsR, mktProjectsR, mktBoardsR, mktListsR, mktItemsR, mktItemMembersR, mktAttachmentsR, mktBudgetR, mktExpensesR, meetingsR, maintenanceDutiesR, maintenanceDutyLogsR, marketingCompletionsR, purchaseRequestsR, leaveGrantsR] = await Promise.all([
       sb.from('companies').select('*').limit(1).maybeSingle(),
       sb.from('employees').select('*').order('first_name'),
       sb.from('attendance').select('*').gte('date', attendanceCutoff).order('date', { ascending: false }),
@@ -3128,6 +3351,9 @@ async function loadAll() {
       sb.from('marketing_item_completions').select('*').gte('occurrence_date', new Date(Date.now()-180*86400000).toISOString().slice(0,10)),
       // Purchase requests (block 109) — low-volume; cap recent 500.
       sb.from('purchase_requests').select('*').order('created_at', { ascending: false }).limit(500),
+      // Annual-leave grants (block 122) — a few rows per employee per year;
+      // RLS returns only your own unless admin/hr.
+      sb.from('leave_grants').select('*').order('granted_on'),
     ]);
     state.branches = (branchesR.data || []).map(mapBranchFromDb);
     if (companyR.data) {
@@ -3185,6 +3411,7 @@ async function loadAll() {
     state.maintenanceDutyLogs = (maintenanceDutyLogsR?.data || []).map(mapDutyLogFromDb);
     state.marketingCompletions = (marketingCompletionsR?.data || []).map(mapMarketingCompletionFromDb);
     state.purchaseRequests   = (purchaseRequestsR?.data || []).map(mapPurchaseFromDb);
+    state.leaveGrants        = (leaveGrantsR?.data || []).map(mapLeaveGrantFromDb);
     state.checklists   = (checklistsR.data   || []).map(mapChecklistFromDb);
     state.todoLists    = (todoListsR.data    || []).map(mapTodoListFromDb);
     state.applications = (applicationsR.data || []).map(mapApplicationFromDb);
@@ -3855,6 +4082,7 @@ function getRoute() {
   // Param routes: "employee/<id>", "application/<id>"
   if (raw.startsWith('employee/'))    return 'employee';
   if (raw.startsWith('application/')) return 'application';
+  if (raw.startsWith('attendance/'))  return 'attendance';
   return routes.includes(raw) ? raw : 'dashboard';
 }
 function getRouteParam() {
@@ -4854,7 +5082,47 @@ function buildNotifications() {
         title:`${noClock.length} not clocked in`,
         detail:`${names}${noClock.length>3?` +${noClock.length-3} more`:''}`, href:'#/attendance' });
     }
+    // Forgotten clock-outs from the last few days (still open, not fixed).
+    // One aggregated item; the key is per-DAY so it comes back each morning
+    // until every shift has its real clock-out time.
+    const noOut = missingClockOuts();
+    if (noOut.length) {
+      const people = [...new Set(noOut.map(a => a.employeeId))].map(id => getEmployee(id)).filter(Boolean);
+      const names = people.slice(0,3).map(e => (e.firstName+' '+(e.lastName||'')).trim()).join(', ');
+      out.push({ key:'noout-'+today, icon:'clock', tone:'amber',
+        title:`${noOut.length} missing clock-out${noOut.length===1?'':'s'}`,
+        detail:`${names}${people.length>3?` +${people.length-3} more`:''}`, href:'#/attendance/missing_out' });
+    }
   }
+  // Birthdays today: admin / HR get one item per person; everyone gets a
+  // greeting on their own birthday. FYIs — kept out of the My Work inbox.
+  if (isMgr) upcomingBirthdays(0).forEach(b=>{
+    if (b.e.id === me?.id) return;
+    out.push({ key:'bday-'+b.e.id+'-'+b.date, icon:'gift', tone:'blue', title:'Birthday today',
+      detail:`${(b.e.firstName+' '+(b.e.lastName||'')).trim()} turns ${b.age}`, href:'#/employee/'+b.e.id });
+  });
+  if (me) {
+    const nb = nextBirthday(getEmpExtras(me.id).dateOfBirth);
+    if (nb && nb.days === 0) out.push({ key:'mybday-'+nb.date, icon:'gift', tone:'blue',
+      title:`Happy birthday, ${(me.firstName||'').trim()}!`, detail:'Wishing you a great year from all of us at Hassad', href:'#/dashboard' });
+  }
+  // Unused annual leave about to expire (admin / HR): one item per grant,
+  // red in the last 14 days. Clears once the days are used (approved leave
+  // takes them from the oldest grant first) or the grant lapses.
+  if (isMgr) expiringLeaveGrants().forEach(({ g, e, days }) => {
+    const left = +g.remaining.toFixed(2);
+    const pend = (state.leaveRequests||[]).some(r => r.employeeId===e.id && r.type==='annual' && r.status==='pending');
+    out.push({ key:'lvexp-'+g.id, icon:'calendar', tone: days<=14 ? 'red' : 'amber',
+      title:'Annual leave expiring',
+      detail:`${(e.firstName+' '+(e.lastName||'')).trim()} · ${left} day${left===1?'':'s'} unused · expire ${fmtDate(g.expiresOn)}${pend?' · leave request pending':''}`,
+      href:'#/employee/'+e.id });
+  });
+  // Every employee: their own forgotten clock-outs, so they tell their
+  // manager the real time while they still remember it.
+  if (me) missingClockOuts().filter(a => a.employeeId===me.id).forEach(a=>{
+    out.push({ key:'myout-'+a.id, icon:'clock', tone:'amber', title:'You did not clock out',
+      detail:`${fmtDate(a.date)} · clocked in ${escapeHTML(a.clockIn)} · tell your manager the time you left`, href:'#/attendance' });
+  });
   if (isMgr) {
     (state.leaveRequests||[]).filter(r=>r.status==='pending').forEach(r=>{
       const e=getEmployee(r.employeeId);
@@ -4888,6 +5156,10 @@ function buildNotifications() {
         if(docNeedsReminder(lbl, d)) out.push({ key:'doc-'+e.id+'-'+lbl+'-'+exp, icon:'idcard', tone:d<0?'red':'amber',
           title:`${lbl} ${d<0?'expired':'expiring soon'}`, detail:`${(e.firstName+' '+(e.lastName||'')).trim()} · ${fmtDate(exp)}`, href:'#/documents' });
       });
+      // Contract renewal coming up (one key per contract period).
+      const cr = e.systemRole !== 'branch_device' ? contractRenewal(e) : null;
+      if (cr && docNeedsReminder('Contract', cr.days)) out.push({ key:'contract-'+e.id+'-'+cr.date, icon:'idcard', tone:cr.days<=14?'red':'amber',
+        title:'Contract renewal due', detail:`${(e.firstName+' '+(e.lastName||'')).trim()} · ${cr.years}-year contract · ${fmtDate(cr.date)}`, href:'#/employee/'+e.id });
     });
   }
   // Tasks: ops/admin get all; everyone gets their own assigned ones
@@ -5092,6 +5364,12 @@ function renderDashboard() {
       else if (days <= 60) docExpSoon60++;
       if (days <= 60) docExpiryItems.push({ e, doc, expiry, days });
     }
+  }
+  // Contract renewals join the watchlist (not the IQAMA / Baladiya tile counts).
+  for (const e of (state.employees||[])) {
+    if (e.status!=='active' || e.systemRole==='branch_device') continue;
+    const cr = contractRenewal(e);
+    if (cr && cr.days <= 60) docExpiryItems.push({ e, doc: `Contract renewal (${cr.years}-yr)`, expiry: cr.date, days: cr.days });
   }
   docExpiryItems.sort((a,b)=>a.days-b.days);
   const presentToday = state.attendance.filter(a => a.date===today && a.status!=='absent');
@@ -5469,6 +5747,32 @@ function renderDashboard() {
       })()}
     </div>
 
+    <!-- Birthdays in the next 7 days (admin / HR — date of birth is private). -->
+    ${(() => {
+      if (!canManagePeople()) return '';
+      const items = upcomingBirthdays(6);
+      if (!items.length) return '';
+      const when = d => d === 0 ? '<span class="badge badge-red">Today</span>' : d === 1 ? '<span class="badge badge-amber">Tomorrow</span>' : `<span class="badge badge-blue">in ${d} days</span>`;
+      return `
+      <div class="bg-white rounded-2xl shadow-card p-6 mt-5">
+        <div class="mb-4">
+          <h3 class="font-display text-lg font-semibold text-slate-900">${icon('gift','w-5 h-5 inline text-brand-700')} Birthdays this week</h3>
+          <div class="text-xs text-slate-500 mt-0.5">Staff birthdays in the next 7 days</div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+          ${items.map(({e,date,days,age}) => `
+            <a href="#/employee/${e.id}" class="flex items-center gap-3 p-3 rounded-lg border ${days===0?'border-rose-200 bg-rose-50':'border-slate-200 bg-slate-50'} hover:shadow-pop transition-all">
+              ${avatarHTML(e,32)}
+              <div class="flex-1 min-w-0">
+                <div class="font-medium text-slate-900 text-sm truncate">${escapeHTML(e.firstName+' '+(e.lastName||''))}</div>
+                <div class="text-xs text-slate-500">${fmtDate(date)} · turns ${age}</div>
+              </div>
+              ${when(days)}
+            </a>`).join('')}
+        </div>
+      </div>`;
+    })()}
+
     <!-- Document expiry watchlist — reuses docExpiryItems computed
          once at the top of renderDashboard. -->
     ${(() => {
@@ -5479,7 +5783,7 @@ function renderDashboard() {
         <div class="flex items-center justify-between mb-4">
           <div>
             <h3 class="font-display text-lg font-semibold text-slate-900">${icon('warning','w-5 h-5 inline text-amber-600')} Document Expiry Watchlist</h3>
-            <div class="text-xs text-slate-500 mt-0.5">Documents expiring in the next 60 days, or already expired</div>
+            <div class="text-xs text-slate-500 mt-0.5">Documents and contracts expiring in the next 60 days, or already expired</div>
           </div>
           <a href="#/documents" class="btn btn-ghost btn-sm">View all</a>
         </div>
@@ -6071,11 +6375,12 @@ function renderEmployeeProfile(empId) {
               ${joinDate ? `<span class="text-xs text-slate-500">·  ${yearsAtCompany} yr at company</span>` : ''}
             </div>
           </div>
-          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-x-6 gap-y-2 text-sm">
+          <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-x-6 gap-y-2 text-sm">
             <div><div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Email</div><div class="text-slate-900 truncate max-w-[180px]">${escapeHTML(e.email||'—')}</div></div>
             <div><div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Phone</div><div class="text-slate-900">${escapeHTML(e.phone||'—')}</div></div>
             <div><div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Branch</div><div class="text-slate-900">${ex.branch ? `<span class="badge badge-blue">${escapeHTML(ex.branch)}</span>` : '—'}</div></div>
             <div><div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Nationality</div><div class="text-slate-900">${escapeHTML(ex.nationality||'—')}</div></div>
+            <div><div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Date of birth</div><div class="text-slate-900">${ex.dateOfBirth ? `${fmtDate(ex.dateOfBirth)} <span class="text-slate-400">· ${ageFromDob(ex.dateOfBirth)} yrs</span>` : '—'}</div></div>
             <div><div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Joining date</div><div class="text-slate-900">${fmtDate(e.hireDate)}</div></div>
             <div><div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Monthly salary</div><div class="text-slate-900 font-semibold">${fmtMoney(e.salary)}</div></div>
           </div>
@@ -6230,16 +6535,8 @@ function renderEmployeeProfile(empId) {
           </div>
         </div>
 
-        <!-- Leave balances -->
-        <div class="bg-white rounded-2xl shadow-card p-5">
-          <h3 class="font-display text-base font-semibold text-slate-900 mb-3">${icon('calendar','w-4 h-4 inline text-emerald-600')} Leave Balances</h3>
-          <div class="space-y-3">
-            <div class="flex items-center justify-between"><span class="text-sm text-slate-700">Annual</span><span class="badge badge-blue">${balances.annual} days</span></div>
-            <div class="flex items-center justify-between"><span class="text-sm text-slate-700">Sick</span><span class="badge badge-blue">${balances.sick} days</span></div>
-            <div class="flex items-center justify-between"><span class="text-sm text-slate-700">Personal</span><span class="badge badge-blue">${balances.personal} days</span></div>
-          </div>
-          <div class="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-500">${leaveTaken}d taken · ${leavePending} pending</div>
-        </div>
+        <!-- Annual leave record (admin/HR only) -->
+        ${canManagePeople() ? annualLeaveRecordHTML(e, balances.annual) : ''}
 
         <!-- Salary advances -->
         <div class="bg-white rounded-2xl shadow-card p-5">
@@ -6288,6 +6585,16 @@ function renderEmployeeProfile(empId) {
               <div class="text-sm font-mono text-slate-700">${escapeHTML(ex.baladiya?.number || '—')}</div>
               <div class="mt-1">${ex.baladiya?.expiry ? `<span class="text-xs text-slate-500">Expires ${fmtDate(ex.baladiya.expiry)} · </span><span class="badge ${balSt.cls}">${escapeHTML(balSt.label)}</span>` : '<span class="badge badge-slate">Not set</span>'}</div>
             </div>
+            ${(() => {
+              const cr = contractRenewal(e);
+              if (!cr) return '';
+              const st = expiryStatus(cr.date);
+              return `<div>
+              <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Contract</div>
+              <div class="text-sm text-slate-700">${cr.years}-year contract</div>
+              <div class="mt-1"><span class="text-xs text-slate-500">Renews ${fmtDate(cr.date)} · </span><span class="badge ${st.cls}">${escapeHTML(st.label)}</span></div>
+            </div>`;
+            })()}
           </div>
         </div>
       </div>
@@ -6373,6 +6680,7 @@ function openEmployeeModal(id) {
             ${[...new Set([...COMMON_NATIONALITIES, ...Object.values(state.empExtras||{}).map(x=>x.nationality).filter(Boolean)])].map(n=>`<option value="${escapeHTML(n)}">`).join('')}
           </datalist>
         </div>
+        ${hasDobCol() ? `<div><label class="label">Date of birth</label><input id="m-dob" class="input" type="date" max="${todayISO()}" value="${escapeHTML(ex.dateOfBirth||'')}"></div>` : ''}
         <div><label class="label">Daily working hours</label>
           <input id="m-dh" class="input" type="number" step="0.5" min="1" max="24" value="${ex.dailyHours!=null?ex.dailyHours:''}" placeholder="default ${ex.nationality==='Saudi'?HOLIDAY_DAY_HOURS_SAUDI:HOLIDAY_DAY_HOURS_OTHER}">
           <div class="text-[11px] text-slate-400 mt-0.5">Overtime / hourly basis (salary ÷ 30 ÷ hours). Blank = default (${HOLIDAY_DAY_HOURS_SAUDI}h Saudi / ${HOLIDAY_DAY_HOURS_OTHER}h other).</div>
@@ -6434,7 +6742,13 @@ function openEmployeeModal(id) {
         </div>
         <div><label class="label label-required">Joining date</label><input id="m-hd" class="input" type="date" required value="${escapeHTML(editing?.hireDate||todayISO())}"></div>
         <div><label class="label label-required">Monthly salary (${state.settings.currency})</label><input id="m-sa" class="input" type="number" min="0" step="100" required value="${editing?.salary||0}"></div>
-        <div class="col-span-2"><label class="label">Status</label>
+        ${hasContractCol() ? `<div><label class="label">Contract length</label>
+          <select id="m-cy" class="input">
+            <option value="1" ${editing?.contractYears !== 2 ? 'selected' : ''}>1 year · 21 days each year</option>
+            <option value="2" ${editing?.contractYears === 2 ? 'selected' : ''}>2 years · 42 days every 2 years</option>
+          </select>
+        </div>` : ''}
+        <div class="${hasContractCol() ? '' : 'col-span-2'}"><label class="label">Status</label>
           <select id="m-st" class="input">
             <option value="active" ${editing?.status==='active'?'selected':''}>Active</option>
             <option value="on_leave" ${editing?.status==='on_leave'?'selected':''}>On leave</option>
@@ -6489,6 +6803,7 @@ function openEmployeeModal(id) {
       hireDate:  $('#m-hd').value,
       salary:    Number($('#m-sa').value)||0,
       status:    $('#m-st').value,
+      contractYears: $('#m-cy') ? Number($('#m-cy').value) : (editing?.contractYears ?? null),
       // Disabled select on self-edit; preserve the original to avoid clobber.
       systemRole: (sysSel && !sysSel.disabled) ? sysSel.value : (editing?.systemRole || 'employee'),
     };
@@ -6539,6 +6854,7 @@ function openEmployeeModal(id) {
         branch:      $('#m-br')?.value.trim()  || '',
         nationality: $('#m-nat')?.value.trim() || '',
         dailyHours:  $('#m-dh')?.value ? Number($('#m-dh').value) : null,
+        dateOfBirth: $('#m-dob') ? ($('#m-dob').value || '') : ex.dateOfBirth,
       };
       const ok = await saveEmpExtras(savedId, extras);
       if (!ok) return false;
@@ -6724,10 +7040,51 @@ function getAttHistFiltered() {
         if (empBranch !== '') return false;
       } else if (empBranch !== branchFilter) return false;
     }
+    // 'missing_out' isn't a stored status: it's a past day with a clock-in
+    // and no clock-out (the record keeps its Present / Late status).
+    if (attHistFilter.status === 'missing_out') return attMissingOut(a);
     if (attHistFilter.status !== 'all' && a.status !== attHistFilter.status) return false;
     return true;
   });
+  // Nobody clocks in on a day they're absent, so there is no row to find —
+  // work those days out (see attDerivedAbsences) when Absent is chosen.
+  if (attHistFilter.status === 'absent') records.push(...attDerivedAbsences(attHistFilter.from, attHistFilter.to, attHistFilter.employee, branchFilter));
   return records.sort((a,b)=> b.date.localeCompare(a.date) || (a.clockIn||'').localeCompare(b.clockIn||''));
+}
+// Absent days in [from, to] for the history filter: a working day (not a
+// scheduled off-day, no approved leave) with no attendance record. Only real
+// staff (payable, with a salary — so not admin/owner/branch-device logins),
+// only between their joining date and termination date, never today (the
+// day isn't over) and never before the bulk-loaded attendance window (older
+// records aren't in memory, so every day there would look absent). Uses each
+// person's CURRENT weekly schedule for off-days.
+function attDerivedAbsences(from, to, employeeFilter, branchFilter) {
+  if (!from || !to) return [];
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const cutoff = new Date(Date.now() - ATTENDANCE_BULK_LOAD_DAYS * 86400000).toISOString().slice(0, 10);
+  const start = from > cutoff ? from : cutoff;
+  const end = to < yesterday ? to : yesterday;
+  if (start > end) return [];
+  const clocked = new Set((state.attendance || []).map(a => a.employeeId + '|' + a.date));
+  const out = [];
+  for (const e of state.employees || []) {
+    if (!isPayableEmployee(e) || !hasPayrollSalary(e)) continue;
+    if (employeeFilter !== 'all' && e.id !== employeeFilter) continue;
+    const ex = getEmpExtras(e.id);
+    const br = (ex.branch || '').trim();
+    if (branchFilter === 'none' ? br !== '' : (branchFilter !== 'all' && br !== branchFilter)) continue;
+    const leaves = (state.leaveRequests || []).filter(r => r.employeeId === e.id && r.status === 'approved');
+    for (let d = start; d <= end; d = new Date(Date.parse(d + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10)) {
+      if (e.hireDate && d < e.hireDate) continue;
+      if (e.terminationDate && d > e.terminationDate) continue;
+      if (clocked.has(e.id + '|' + d)) continue;
+      const dow = new Date(d + 'T00:00:00Z').getUTCDay();
+      if (ex.schedule && ex.schedule[dow] && ex.schedule[dow].off) continue;
+      if (leaves.some(r => r.startDate <= d && r.endDate >= d)) continue;
+      out.push({ id: 'absent-' + e.id + '-' + d, employeeId: e.id, date: d, clockIn: null, clockOut: null, status: 'absent', derived: true });
+    }
+  }
+  return out;
 }
 function printAttendanceEvidence() {
   const records = getAttHistFiltered();
@@ -6735,7 +7092,7 @@ function printAttendanceEvidence() {
   const c = state.settings;
   const empFilterLabel = attHistFilter.employee === 'all' ? 'All employees' : (() => { const e = getEmployee(attHistFilter.employee); return e ? e.firstName+' '+e.lastName : 'Unknown'; })();
   const branchFilterLabel = attHistFilter.branch === 'all' ? 'All branches' : attHistFilter.branch === 'none' ? 'Unassigned' : attHistFilter.branch;
-  const statusFilterLabel = attHistFilter.status === 'all' ? 'All statuses' : attHistFilter.status.charAt(0).toUpperCase()+attHistFilter.status.slice(1);
+  const statusFilterLabel = attHistFilter.status === 'all' ? 'All statuses' : attHistFilter.status === 'missing_out' ? 'Missing clock-out' : attHistFilter.status.charAt(0).toUpperCase()+attHistFilter.status.slice(1);
   const totalHrs = records.reduce((s,a) => s + (a.clockIn && a.clockOut ? attMinutes(a) : 0), 0);
   const presentN = records.filter(a => a.status==='present').length;
   const lateN    = records.filter(a => a.status==='late').length;
@@ -6822,6 +7179,12 @@ function renderAttendance() {
   const admin = canViewAttendanceAndLeave();
   const canFix = canManagePeople();   // admin/HR may undo a mistaken clock-out
   if (!admin) attTab = 'me';
+  // "#/attendance/missing_out" (from the missing clock-out alert): open All
+  // History filtered to missing clock-outs, then drop the param from the URL.
+  if (getRouteParam() === 'missing_out') {
+    if (admin) { attTab = 'history'; attHistFilter = { employee:'all', branch:'all', status:'missing_out', from:'', to:'' }; }
+    history.replaceState(null, '', '#/attendance');
+  }
 
   const tabs = admin ? `
     <div class="flex gap-1 border-b border-slate-200 mb-5">
@@ -6973,21 +7336,7 @@ function renderAttendance() {
     // of any value left in module state.
     const lockBranch = attLockedBranch();
     if (lockBranch) attHistFilter.branch = lockBranch;
-    const sorted = state.attendance
-      .filter(a => {
-        if (a.date < attHistFilter.from || a.date > attHistFilter.to) return false;
-        if (attHistFilter.employee !== 'all' && a.employeeId !== attHistFilter.employee) return false;
-        if (attHistFilter.branch !== 'all') {
-          const ex = getEmpExtras(a.employeeId);
-          const empBranch = (ex.branch || '').trim();
-          if (attHistFilter.branch === 'none') {
-            if (empBranch !== '') return false;
-          } else if (empBranch !== attHistFilter.branch) return false;
-        }
-        if (attHistFilter.status !== 'all' && a.status !== attHistFilter.status) return false;
-        return true;
-      })
-      .sort((a,b)=> b.date.localeCompare(a.date) || (a.clockIn||'').localeCompare(b.clockIn||''));
+    const sorted = getAttHistFiltered();
 
     const totalRecords = sorted.length;
     const presentN = sorted.filter(a => a.status==='present').length;
@@ -7042,6 +7391,7 @@ function renderAttendance() {
                 <option value="present" ${attHistFilter.status==='present'?'selected':''}>Present</option>
                 <option value="late" ${attHistFilter.status==='late'?'selected':''}>Late</option>
                 <option value="absent" ${attHistFilter.status==='absent'?'selected':''}>Absent</option>
+                <option value="missing_out" ${attHistFilter.status==='missing_out'?'selected':''}>Missing clock-out</option>
               </select>
             </div>
           </div>
@@ -7594,6 +7944,13 @@ async function undoClockOut(id) {
 // open shift is normal — they're still working). These are left open and
 // flagged so a manager sets the real time; they never auto-fill hours.
 function attMissingOut(a){ return !!(a && a.clockIn && !a.clockOut && a.date < todayISO()); }
+// Forgotten clock-outs from the last MISSING_OUT_ALERT_DAYS days, for the
+// bell / My Work. Older ones still show in Attendance History.
+const MISSING_OUT_ALERT_DAYS = 7;
+function missingClockOuts(){
+  const since = wcAddDays(todayISO(), -MISSING_OUT_ALERT_DAYS);
+  return (state.attendance||[]).filter(a => attMissingOut(a) && a.date >= since && isActiveEmployee(getEmployee(a.employeeId)));
+}
 // Plain-text Out value for print reports / CSV.
 function attOutText(a){ return a.clockOut ? a.clockOut : (attMissingOut(a) ? 'Missing' : '—'); }
 // HTML Out cell for interactive tables. canFix (admin/HR) adds a "set time"
@@ -7645,7 +8002,6 @@ function renderLeave() {
   const canView = canViewLeave();
   const canManage = canManageAttendanceAndLeave();
   if (!canView) leaveTab = 'mine';
-  const balances = state.leaveBalances[me.id] || { annual:0, sick:0, personal:0 };
   const myReqs = state.leaveRequests.filter(r => r.employeeId===me.id).slice().sort((a,b)=>b.requestedAt.localeCompare(a.requestedAt));
   const allReqs = state.leaveRequests.slice().sort((a,b)=>b.requestedAt.localeCompare(a.requestedAt));
   const pending = state.leaveRequests.filter(r=>r.status==='pending');
@@ -7657,12 +8013,6 @@ function renderLeave() {
       <button type="button" class="tab ${leaveTab==='all'?'active':''}" onclick="leaveTab='all'; render();">All Requests</button>
     </div>` : '';
 
-  const balanceCards = `
-    <div class="grid grid-cols-2 gap-4 mb-6">
-      ${balanceCard('Annual',   balances.annual,   21, '#611521')}
-      ${balanceCard('Sick',     balances.sick,     10, '#059669')}
-    </div>
-  `;
   const requestBtn = `
     <div class="flex justify-end mb-4">
       <button onclick="openLeaveModal()" class="btn btn-primary">${icon('plus','w-4 h-4')} ${escapeHTML(t('request_leave'))}</button>
@@ -7711,24 +8061,10 @@ function renderLeave() {
       </div>
     </div>
   `;
-  return tabs + balanceCards + requestBtn + table;
+  return tabs + requestBtn + table;
 }
 // `remaining` is days NOT yet consumed (state.leaveBalances stores remaining,
 // not used). The bar visualizes consumption — width grows as remaining shrinks.
-function balanceCard(label, remaining, total, color) {
-  const used = Math.max(0, total - remaining);
-  const pct  = total > 0 ? Math.min(100, (used/total)*100) : 0;
-  return `
-    <div class="bg-white rounded-2xl shadow-card p-5">
-      <div class="flex items-center justify-between mb-3">
-        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">${escapeHTML(label)} Leave</span>
-        <span class="badge badge-slate">${remaining}/${total}</span>
-      </div>
-      <div class="text-2xl font-bold text-slate-900">${remaining} <span class="text-sm font-normal text-slate-500">days left</span></div>
-      <div class="progress-bar mt-3" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${used}" aria-label="${escapeHTML(label)} leave used"><div class="progress-fill" style="width:${pct}%; background:${color}"></div></div>
-    </div>
-  `;
-}
 function openLeaveModal() {
   const me = currentEmployee();
   const today = todayISO();
@@ -7778,6 +8114,21 @@ function calcLeaveDays() {
 async function decideLeave(id, decision) {
   const r = state.leaveRequests.find(x=>x.id===id);
   if (!r) return;
+  // Annual leave beyond the balance: the server floors the balance at 0 and
+  // approves anyway, so ask first. Read the balance fresh (grants may have
+  // been added or expired since load); fall back to the loaded value.
+  if (decision === 'approved' && r.type === 'annual') {
+    const { data: balRow } = await sb.from('employees').select('leave_annual').eq('id', r.employeeId).maybeSingle();
+    const raw = balRow ? balRow.leave_annual : state.leaveBalances[r.employeeId]?.annual;
+    const bal = raw == null ? null : Number(raw);
+    const days = Number(r.days) || 0;
+    if (bal != null && !isNaN(bal) && days > bal) {
+      const e = getEmployee(r.employeeId);
+      const who = e ? `${e.firstName} ${e.lastName}`.trim() : 'This employee';
+      const left = +bal.toFixed(2);
+      if (!confirm(`${who} has only ${left} annual leave day${left === 1 ? '' : 's'} available, but this request is for ${days} day${days === 1 ? '' : 's'} (${fmtDate(r.startDate)} → ${fmtDate(r.endDate)}).\n\nIf you approve, their balance goes to 0 and the extra ${+(days - bal).toFixed(2)} day${days - bal === 1 ? '' : 's'} are not tracked anywhere.\n\nApprove anyway?`)) return;
+    }
+  }
   // Routed through SECURITY DEFINER RPC so Operations can approve without
   // needing direct UPDATE on the employees table (balance decrement happens
   // server-side inside the function).
@@ -7792,6 +8143,7 @@ async function decideLeave(id, decision) {
       if (emp) {
         Object.assign(emp, mapEmployeeFromDb(empRow));
         state.leaveBalances[r.employeeId] = { annual: emp.leave_annual, sick: emp.leave_sick, personal: emp.leave_personal };
+        await refreshLeaveGrants(r.employeeId);
       }
     }
   }
@@ -7806,7 +8158,7 @@ async function cancelLeave(id) {
   const r = state.leaveRequests.find(x=>x.id===id);
   if (!r) return;
   const e = getEmployee(r.employeeId);
-  if (!confirm(`Cancel ${e ? e.firstName+"'s" : 'this'} approved ${r.type} leave (${r.days} day${r.days===1?'':'s'})? The days go back to their balance.`)) return;
+  if (!confirm(`Cancel ${e ? e.firstName+"'s" : 'this'} approved ${r.type} leave (${r.days} day${r.days===1?'':'s'})?${r.type==='annual' ? ' The days go back to their annual leave balance.' : ''}`)) return;
   const { data, error } = await sb.rpc('cancel_leave_request', { p_id: id });
   if (error) { toast(humanizeError(error), 'error'); return; }
   if (data) Object.assign(r, mapLeaveFromDb(data));
@@ -7817,10 +8169,11 @@ async function cancelLeave(id) {
     if (emp) {
       Object.assign(emp, mapEmployeeFromDb(empRow));
       state.leaveBalances[r.employeeId] = { annual: emp.leave_annual, sick: emp.leave_sick, personal: emp.leave_personal };
+      await refreshLeaveGrants(r.employeeId);
     }
   }
   render();
-  toast('Leave cancelled — days returned to balance', 'success');
+  toast(r.type==='annual' ? 'Leave cancelled — days returned to balance' : 'Leave cancelled', 'success');
 }
 
 /* ---- Leave travel workflow (non-Saudi: ticket + exit visa) — SQL block 67 ---- */
@@ -8287,19 +8640,6 @@ function generatePayrollReport(period) {
   const monthName = new Date(+y, +mo-1, 1).toLocaleDateString(undefined,{month:'long',year:'numeric'});
   const totals = records.reduce((s,p)=>{ s.base+=p.base; s.bonus+=p.bonus||0; s.ded+=p.deductions||0; s.net+=p.net; return s; }, {base:0,bonus:0,ded:0,net:0});
 
-  // Department breakdown
-  const byDept = {};
-  records.forEach(p => {
-    const e = getEmployee(p.employeeId);
-    const k = e?.department || 'General';
-    if (!byDept[k]) byDept[k] = { count:0, base:0, bonus:0, ded:0, net:0 };
-    byDept[k].count++;
-    byDept[k].base += p.base;
-    byDept[k].bonus += p.bonus||0;
-    byDept[k].ded   += p.deductions||0;
-    byDept[k].net   += p.net;
-  });
-
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Payroll Report — ${escapeHTML(monthName)}</title>
   <style>
     ${LETTERHEAD_CSS}
@@ -8323,23 +8663,13 @@ function generatePayrollReport(period) {
   <div class="page">
     ${letterheadHTML('PAYROLL REPORT.')}
     <div class="doc-date">Pay Period: ${escapeHTML(monthName)} (${escapeHTML(period)})</div>
-    <p class="doc-intro">This report summarizes payroll activity for the period above, broken down by department and itemized per employee. Issued by the Human Resources Department.</p>
+    <p class="doc-intro">This report summarizes payroll activity for the period above, itemized per employee. Issued by the Human Resources Department.</p>
     <div class="stat-row">
       <div class="stat"><div class="lbl">Employees Paid</div><div class="val">${records.length}</div></div>
       <div class="stat"><div class="lbl">Total Base</div><div class="val">${fmtMoney(totals.base)}</div></div>
       <div class="stat"><div class="lbl">Total Bonus</div><div class="val pos">+${fmtMoney(totals.bonus)}</div></div>
       <div class="stat"><div class="lbl">Total Net</div><div class="val">${fmtMoney(totals.net)}</div></div>
     </div>
-    <div class="section-title">Department Breakdown</div>
-    <table class="pay-table">
-      <thead><tr><th>Department</th><th>Headcount</th><th class="right">Base</th><th class="right">Bonus</th><th class="right">Deductions</th><th class="right">Net</th></tr></thead>
-      <tbody>
-        ${Object.entries(byDept).map(([k,v])=>`
-          <tr><td>${escapeHTML(k)}</td><td>${v.count}</td><td class="right">${fmtMoney(v.base)}</td><td class="right pos">+${fmtMoney(v.bonus)}</td><td class="right neg">-${fmtMoney(v.ded)}</td><td class="right"><strong>${fmtMoney(v.net)}</strong></td></tr>
-        `).join('')}
-        <tr class="total"><td>Total</td><td>${records.length}</td><td class="right">${fmtMoney(totals.base)}</td><td class="right">+${fmtMoney(totals.bonus)}</td><td class="right">-${fmtMoney(totals.ded)}</td><td class="right">${fmtMoney(totals.net)}</td></tr>
-      </tbody>
-    </table>
     <div class="section-title">Detailed Payslips</div>
     <table class="pay-table">
       <thead><tr><th>#</th><th>Employee</th><th>Department</th><th>Role</th><th class="right">Base</th><th class="right">Bonus</th><th class="right">Deductions</th><th class="right">Net</th><th>Paid On</th></tr></thead>
@@ -10208,14 +10538,14 @@ function renderReports() {
         return `
         <div class="p-5 border-b border-slate-100"><h3 class="font-display text-lg font-semibold text-slate-900">Leave Summary</h3></div>
         <div class="overflow-x-auto"><table class="data">
-          <thead><tr><th>Employee</th><th>Annual remaining</th><th>Sick remaining</th><th>Personal remaining</th><th>Approved (period)</th><th>Pending</th></tr></thead>
+          <thead><tr><th>Employee</th><th>Annual remaining</th><th>Approved (period)</th><th>Pending</th></tr></thead>
           <tbody>
             ${state.employees.map(e => {
               const b = state.leaveBalances[e.id]||{annual:0,sick:0,personal:0};
               const lb = leaveByEmp[e.id] || { approvedDays: 0, pending: 0 };
               return `<tr class="hover-row">
                 <td><div class="flex items-center gap-2">${avatarHTML(e,28)}<a href="#/employee/${e.id}" class="font-medium hover:text-brand-700 hover:underline">${escapeHTML(e.firstName+' '+e.lastName)}</a></div></td>
-                <td>${b.annual}</td><td>${b.sick}</td><td>${b.personal}</td>
+                <td>${b.annual}</td>
                 <td><span class="badge badge-green">${lb.approvedDays} d</span></td>
                 <td>${lb.pending?`<span class="badge badge-amber">${lb.pending}</span>`:'—'}</td>
               </tr>`;
@@ -10320,7 +10650,7 @@ function renderAccount() {
       </div>` : ''}
 
       <!-- Quick stats -->
-      <div class="grid grid-cols-3 gap-4">
+      <div class="grid grid-cols-2 gap-4">
         <div class="bg-white rounded-2xl shadow-card p-5">
           <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Days clocked in</div>
           <div class="font-display text-3xl font-semibold text-slate-900 mt-1 tabular-nums">${myAttendance.length}</div>
@@ -10328,10 +10658,6 @@ function renderAccount() {
         <div class="bg-white rounded-2xl shadow-card p-5">
           <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Leave taken</div>
           <div class="font-display text-3xl font-semibold text-slate-900 mt-1 tabular-nums">${myLeave.filter(r=>r.status==='approved').reduce((s,r)=>s+r.days,0)}<span class="text-base text-slate-400 font-normal"> d</span></div>
-        </div>
-        <div class="bg-white rounded-2xl shadow-card p-5">
-          <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Annual remaining</div>
-          <div class="font-display text-3xl font-semibold text-slate-900 mt-1 tabular-nums">${balances.annual}<span class="text-base text-slate-400 font-normal"> d</span></div>
         </div>
       </div>
 
@@ -15818,7 +16144,7 @@ function renderMyWorkLegacy() {
   // items for whoever they belong to, so nobody loses the reminder entirely.
   let actionSection = '';
   const allAction = isAdmin()
-    ? buildNotifications().filter(n => !/^(task-|cl-|leavedone-|advdone-)/.test(n.key))
+    ? buildNotifications().filter(n => !/^(task-|cl-|leavedone-|advdone-|bday-|mybday-)/.test(n.key))
     : [];
   const hiddenKeys = myWorkHiddenSet();
   const actionItems = allAction.filter(n => !hiddenKeys.has(n.key));
@@ -18362,15 +18688,23 @@ const OFFER_LETTER_DEFAULTS = {
   accommodation: 'Provided by Hassad Roastery',
   ticketsEvery:  '2 years',
   tickets:       'Provided by Hassad Roastery',
+  transport:     'Provided by Hassad Roastery',
+  paidLeave:     '',
+  overtime:      '',
+  replacesDate:  '',
   location:      'Saudi Arabia – Khobar City or Dammam City',
   hours:         '10 hours per day',
   offDay:        'one day off per week',
   contract:      '2 years',
 };
 const OFFER_LETTER_KEY = 'hassad_offer_letter_terms';
+// Per-candidate fields: never remembered, so they don't carry over to the
+// next person's letter.
+const OFFER_LETTER_ONE_OFF = ['paidLeave', 'overtime', 'replacesDate'];
 function offerLetterTerms() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(OFFER_LETTER_KEY) || '{}') || {}; } catch (_) {}
+  OFFER_LETTER_ONE_OFF.forEach(k => delete saved[k]);
   return { ...OFFER_LETTER_DEFAULTS, ...saved };
 }
 function openOfferLetterModal(applicationId) {
@@ -18397,25 +18731,34 @@ function openOfferLetterModal(applicationId) {
       ${field('ol-company', 'Company name on the letter', d.company)}
       ${field('ol-medical', 'Medical insurance', d.medical)}
       ${field('ol-accommodation', 'Accommodation', d.accommodation)}
+      ${field('ol-transport', 'Transportation (daily)', d.transport)}
       ${field('ol-tickets-every', 'Tickets — every', d.ticketsEvery)}
       ${field('ol-tickets', 'Tickets', d.tickets)}
       <div class="col-span-2"><label class="label">Location</label><input id="ol-location" class="input" value="${escapeHTML(d.location)}"></div>
       ${field('ol-hours', 'Working hours', d.hours)}
       ${field('ol-offday', 'Off day', d.offDay)}
       ${field('ol-contract', 'Contract length', d.contract)}
+      <div class="col-span-2"><label class="label label-required">Paid leave</label><input id="ol-paid-leave" class="input" value="${escapeHTML(d.paidLeave)}" placeholder="e.g. 42 days on completion of the 2-year contract"></div>
+      ${field('ol-overtime', 'Overtime (optional)', d.overtime)}
+      ${field('ol-replaces', 'Replaces letter dated (optional)', d.replacesDate, 'placeholder="e.g. 23 December 2026"')}
     </div>
-    <p class="text-xs text-slate-500 mt-4">Leave a line empty to drop it from the letter. The terms you type are remembered on this device for the next letter.</p>
+    <p class="text-xs text-slate-500 mt-4">Leave a line empty to drop it from the letter. The standard terms are remembered on this device for the next letter; paid leave, overtime and "replaces" are not.</p>
   `;
   openModal('Offer letter', form, async () => {
     const v = id => ($('#' + id)?.value || '').trim();
     const o = {
       title: v('ol-title'), name: v('ol-name'), position: v('ol-position'), salary: v('ol-salary'), company: v('ol-company') || OFFER_LETTER_DEFAULTS.company,
       medical: v('ol-medical'), accommodation: v('ol-accommodation'), ticketsEvery: v('ol-tickets-every'), tickets: v('ol-tickets'),
+      transport: v('ol-transport'),
       location: v('ol-location'), hours: v('ol-hours'), offDay: v('ol-offday'), contract: v('ol-contract'),
+      paidLeave: v('ol-paid-leave'), overtime: v('ol-overtime'),
+      replacesDate: v('ol-replaces'),
     };
     if (!o.name) { toast('Candidate name required', 'error'); return false; }
     if (!o.salary) { toast('Salary required', 'error'); return false; }
+    if (!o.paidLeave) { toast('Paid leave required', 'error'); return false; }
     const { title, name: _n, position: _p, ...terms } = o;
+    OFFER_LETTER_ONE_OFF.forEach(k => delete terms[k]);
     try { localStorage.setItem(OFFER_LETTER_KEY, JSON.stringify(terms)); } catch (_) {}
     await printOfferLetter(o);
     return false; // keep the form open behind the preview so a typo is a quick fix
@@ -18430,10 +18773,12 @@ async function printOfferLetter(o) {
     ['Total Salary', salaryTxt],
     ['Medical Insurance', o.medical],
     ['Accommodation', o.accommodation],
+    ['Transportation (daily)', o.transport],
     ['Tickets' + (o.ticketsEvery ? ` (Every ${o.ticketsEvery})` : ''), o.tickets],
   ].filter(r => r[1]);
   const terms = [
     ['Position', o.position], ['Location', o.location], ['Working Hours', o.hours], ['Off Day', o.offDay], ['Contract', o.contract],
+    ['Paid Leave', o.paidLeave], ['Overtime', o.overtime],
   ].filter(r => r[1]);
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Offer Letter — ${escapeHTML(o.name)}</title>
   <style>
@@ -18468,7 +18813,7 @@ async function printOfferLetter(o) {
   <div class="page">
     ${logo ? `<img class="logo" src="${logo}" alt="" />` : ''}
     <h1>Offer for ${escapeHTML(who)}</h1>
-    <p>We are pleased to offer you a new contract at ${escapeHTML(o.company)}.</p>
+    <p>We are pleased to offer you employment at ${escapeHTML(o.company)}.</p>
     <p>The following terms and conditions are an integral part of your employment contract and are in accordance with our policies and procedures.</p>
     <table><tbody>
       ${rows.map(r => `<tr><td>${escapeHTML(r[0])}</td><td>${escapeHTML(r[1])}</td></tr>`).join('')}
@@ -18477,6 +18822,7 @@ async function printOfferLetter(o) {
       ${terms.map(r => `<div><strong>${escapeHTML(r[0])}:</strong> ${escapeHTML(r[1])}</div>`).join('')}
     </div>
     <div class="closing">
+      ${o.replacesDate ? `<p>This letter replaces the offer letter sent to you on ${escapeHTML(o.replacesDate)}.</p>` : ''}
       <p>We hope that the above offer will meet with your acceptance.</p>
       <p>Kindly sign a copy of this letter and send it back.</p>
     </div>
@@ -24118,7 +24464,7 @@ const INVENTORY_CATEGORIES = {
   office:       { label: 'Office',               icon: 'file' },
   other:        { label: 'Other',                icon: 'box' },
 };
-const INVENTORY_UNITS = ['units','kg','g','L','mL','box','pack','bag'];
+const INVENTORY_UNITS = ['units','kg','g','L','mL','box','pack','bag','sachet'];
 
 let inventoryFilter = { category:'all', branch:'all', q:'', lowStock:false };
 let _inventoryFilterTimer = null;
@@ -24818,7 +25164,7 @@ function openInventoryItemModal(id, defaults = {}) {
         </div>
         <div>
           <label class="label">Quantity on hand</label>
-          <input id="inv-qty" type="number" min="0" step="0.01" class="input" value="${editing?.quantity ?? 0}">
+          <input id="inv-qty" type="number" min="0" step="any" class="input" value="${editing?.quantity ?? 0}">
         </div>
         <div>
           <label class="label">Reorder threshold</label>
@@ -24854,6 +25200,24 @@ function openInventoryItemModal(id, defaults = {}) {
         <label class="label">Notes (optional)</label>
         <textarea id="inv-notes" class="input" rows="2" placeholder="storage location, lot number, etc.">${escapeHTML(editing?.notes||'')}</textarea>
       </div>
+      ${hasMovesWithCol() ? `
+      <div class="border-t border-slate-100 pt-4">
+        <label class="label">Goes out with transfers of… (optional)</label>
+        <div class="text-[11px] text-slate-500 -mt-1 mb-2">For stock that travels with another item. Every roaster transfer of that item then takes this many of this item off stock too. Drip boxes are linked automatically: each gets its own sachets item at 5 per box.</div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="md:col-span-2">
+            <select id="inv-mw-item" class="input">
+              <option value="">— not linked —</option>
+              ${(state.inventory||[]).filter(o => o.id !== editing?.id).slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(o =>
+                `<option value="${o.id}" ${initial.movesWithItemId===o.id?'selected':''}>${escapeHTML(o.name)}${o.branch?' · '+escapeHTML(o.branch):''}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <input id="inv-mw-qty" type="number" min="0" step="any" class="input" placeholder="how many per 1" value="${initial.movesWithQty ?? ''}">
+            <div class="text-[10px] text-slate-500 mt-1">of this item per 1 of the linked item</div>
+          </div>
+        </div>
+      </div>` : ''}
       ${dcItems.length ? `
       <div class="border-t border-slate-100 pt-4">
         <label class="label">When transferred, count as…</label>
@@ -24899,16 +25263,37 @@ function openInventoryItemModal(id, defaults = {}) {
       if (el && el.value) dcMap[p] = el.value;
     });
     data.dcMap = Object.keys(dcMap).length ? dcMap : null;
+    if ($('#inv-mw-item')) {
+      const mwItem = $('#inv-mw-item').value || null;
+      const mwQty = parseFloat($('#inv-mw-qty').value);
+      if (mwItem && !(mwQty > 0)) { toast('Enter how many go out per 1 of the linked item', 'error'); return false; }
+      data.movesWithItemId = mwItem;
+      data.movesWithQty = mwItem ? mwQty : null;
+    }
     const dbRow = inventoryItemToDb(data);
     if (editing) {
+      // Never write quantity from this form: the number shown may be out of
+      // date, and writing it back would silently undo other changes. If the
+      // user changed it here, record that as an adjustment instead.
+      delete dbRow.quantity;
+      const typedQty = data.quantity, shownQty = Number(editing.quantity) || 0;
       const { data: row, error } = await sb.from('inventory_items').update(dbRow).eq('id', editing.id).select().single();
       if (error) { toast(humanizeError(error), 'error'); return false; }
       Object.assign(editing, mapInventoryItemFromDb(row));
+      if (typedQty !== shownQty) {
+        await logInventoryMovement(editing.id, typedQty - shownQty, { type: 'adjust', notes: 'Changed on the item form' });
+      }
       toast('Item updated', 'success');
     } else {
       const { data: row, error } = await sb.from('inventory_items').insert(dbRow).select().single();
       if (error) { toast(humanizeError(error), 'error'); return false; }
       state.inventory.push(mapInventoryItemFromDb(row));
+      // A new drip box gets its "SACHETS …" item from a DB trigger (block 125);
+      // pull it in so it's there without a reload.
+      if (/^\s*drip\s*box\s*\S/i.test(row.name || '') && row.moves_with_item_id !== undefined) {
+        const { data: comp } = await sb.from('inventory_items').select('*').eq('moves_with_item_id', row.id);
+        (comp || []).forEach(c => { if (!state.inventory.some(x => x.id === c.id)) state.inventory.push(mapInventoryItemFromDb(c)); });
+      }
       toast('Item added', 'success');
     }
     render();
@@ -24959,11 +25344,40 @@ function invPrefixDupCheck(editingId) {
 // `opts` may include type (default 'adjust'), branch, occurredAt
 // (date), notes. Pass an explicit qtyDelta — positive to add,
 // negative to remove. Quantity is floored at 0.
+// opts.setTo (a counted figure) sets the quantity outright instead of adding
+// qtyDelta, so a count is right even if this device's copy is out of date.
+// Goes through apply_inventory_movement (SQL block 127): the database locks
+// the item and applies the change itself, so two devices can't overwrite
+// each other. Falls back to the old client-side write until 127 is run.
+let _invRpcMissing = false;
 async function logInventoryMovement(itemId, qtyDelta, opts = {}) {
   const it = (state.inventory||[]).find(i => i.id === itemId);
   if (!it) return null;
+  const setTo = opts.setTo != null ? Number(opts.setTo) : null;
+  if (!_invRpcMissing) {
+    const { data, error } = await sb.rpc('apply_inventory_movement', {
+      p_item_id: itemId, p_delta: setTo != null ? 0 : (Number(qtyDelta) || 0),
+      p_type: opts.type || 'adjust', p_branch: opts.branch || null,
+      p_occurred_at: opts.occurredAt || todayISO(), p_notes: opts.notes || null,
+      p_set_to: setTo,
+    });
+    if (!error) {
+      if (data && data.item) Object.assign(it, mapInventoryItemFromDb(data.item));
+      if (!data || !data.movement) return null;
+      const mv = mapMovementFromDb(data.movement);
+      state.inventoryMovements.unshift(mv);
+      if (mv.type === 'transfer') delete state.beanTransfersCache[(mv.occurredAt || '').slice(0,7)];
+      return mv;
+    }
+    if (error.code === 'PGRST202' || /could not find the function|does not exist/i.test(error.message || '')) {
+      _invRpcMissing = true;   // block 127 not run yet — use the old path below
+    } else {
+      toast(humanizeError(error), 'error');
+      return null;
+    }
+  }
   const me = currentEmployee();
-  const delta = Number(qtyDelta) || 0;
+  const delta = setTo != null ? setTo - (Number(it.quantity) || 0) : (Number(qtyDelta) || 0);
   if (!delta) return null;
   const targetQty = Math.max(0, Number(it.quantity) + delta);
   // Effective delta after the floor — what actually moved on the item.
@@ -25208,123 +25622,225 @@ async function logRoastBatch(greenItemId, roastedItemId, weights, opts = {}) {
   return { batch, greenOut, roastedIn };
 }
 
-function openRoastBatchModal() {
-  const all = (state.inventory||[]).slice().sort((a,b) => (a.name||'').localeCompare(b.name||''));
-  const greens   = all.filter(i => i.category === 'beans_raw');
-  const roasteds = all.filter(i => i.category === 'beans_roast');
+/* ---- Log roast: one date + branch, many batches.
+   _rbRows holds the modal's lines ([{ greenId, roastedId, greenIn, roastedKg,
+   sortedKg, roastTouched, sortTouched }]) and is cleared in closeModal().
+   Save calls logRoastBatch() once per line, so every batch still gets its own
+   serial and paired movements; a line that fails stays on screen while the
+   others keep their batches. */
+let _rbRows = null;
+
+const rbItems = () => {
+  const all = (state.inventory || []).slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  return { greens: all.filter(i => i.category === 'beans_raw'), roasteds: all.filter(i => i.category === 'beans_roast') };
+};
+const rbFmtQty = i => `${Number(i.quantity).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${escapeHTML(i.unit || 'units')}`;
+
+function rbRowHTML(row, i, greens, roasteds) {
+  const lbl = i === 0;
+  return `
+    <div class="rounded-xl border border-slate-200 p-3 space-y-2">
+      <div class="grid grid-cols-12 gap-2">
+        <div class="col-span-12 md:col-span-6">
+          ${lbl ? '<label class="label">Green bean (in)</label>' : ''}
+          <select id="rb-green-${i}" class="input !py-2">
+            ${greens.map(o => `<option value="${o.id}" ${o.id === row.greenId ? 'selected' : ''}>${escapeHTML(o.name)}${o.serialPrefix ? ` [${escapeHTML(o.serialPrefix)}-]` : ''} (${rbFmtQty(o)} on hand)</option>`).join('')}
+          </select>
+        </div>
+        <div class="col-span-11 md:col-span-5">
+          ${lbl ? '<label class="label">Roasted bean (out)</label>' : ''}
+          <select id="rb-roasted-${i}" class="input !py-2">
+            ${roasteds.map(o => `<option value="${o.id}" ${o.id === row.roastedId ? 'selected' : ''}>${escapeHTML(o.name)} (${rbFmtQty(o)} on shelf)</option>`).join('')}
+          </select>
+        </div>
+        <div class="col-span-1 flex justify-end ${lbl ? 'md:pt-6' : ''}">
+          <button type="button" onclick="rbRemoveRow(${i})" title="Remove batch" aria-label="Remove batch" class="text-slate-400 hover:text-rose-600 p-1.5 rounded hover:bg-rose-50">${icon('trash', 'w-4 h-4')}</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          ${lbl ? '<label class="label">Green in (kg)</label>' : ''}
+          <input id="rb-in-${i}" type="text" inputmode="decimal" autocomplete="off" class="input !py-2" placeholder="Green in kg" value="${escapeHTML(row.greenIn || '')}" oninput="recalcRoastYield(${i})">
+        </div>
+        <div>
+          ${lbl ? '<label class="label">After roasting (kg)</label>' : ''}
+          <input id="rb-roasted-kg-${i}" type="text" inputmode="decimal" autocomplete="off" class="input !py-2" placeholder="After roasting kg" value="${escapeHTML(row.roastedKg || '')}" oninput="rbTouch(${i}, 'roast')">
+        </div>
+        <div>
+          ${lbl ? '<label class="label">After sorting (kg)</label>' : ''}
+          <input id="rb-sorted-kg-${i}" type="text" inputmode="decimal" autocomplete="off" class="input !py-2" placeholder="After sorting kg" value="${escapeHTML(row.sortedKg || '')}" oninput="rbTouch(${i}, 'sort')">
+        </div>
+      </div>
+      <div id="rb-yield-${i}" class="text-[11px] text-slate-500"></div>
+    </div>`;
+}
+
+// DOM -> _rbRows, so a repaint (add / remove) keeps what was typed.
+function rbCapture() {
+  (_rbRows || []).forEach((r, i) => {
+    const v = id => document.getElementById(id);
+    if (v(`rb-green-${i}`)) r.greenId = v(`rb-green-${i}`).value;
+    if (v(`rb-roasted-${i}`)) r.roastedId = v(`rb-roasted-${i}`).value;
+    if (v(`rb-in-${i}`)) r.greenIn = v(`rb-in-${i}`).value;
+    if (v(`rb-roasted-kg-${i}`)) r.roastedKg = v(`rb-roasted-kg-${i}`).value;
+    if (v(`rb-sorted-kg-${i}`)) r.sortedKg = v(`rb-sorted-kg-${i}`).value;
+  });
+}
+
+function rbPaint() {
+  const wrap = document.getElementById('rb-rows');
+  if (!wrap || !_rbRows) return;
+  const { greens, roasteds } = rbItems();
+  wrap.innerHTML = _rbRows.map((r, i) => rbRowHTML(r, i, greens, roasteds)).join('');
+  _rbRows.forEach((_, i) => recalcRoastYield(i));
+  const count = document.getElementById('rb-count');
+  if (count) count.textContent = `· ${_rbRows.length} batch${_rbRows.length === 1 ? '' : 'es'}`;
+}
+
+function rbNewRow() {
+  const { greens, roasteds } = rbItems();
+  const used = new Set((_rbRows || []).map(r => r.greenId));
+  const g = greens.find(i => !used.has(i.id)) || greens[0];
+  return { greenId: g.id, roastedId: roasteds[0].id, greenIn: '', roastedKg: '', sortedKg: '', roastTouched: false, sortTouched: false };
+}
+
+function rbAddRow() {
+  rbCapture();
+  _rbRows.push(rbNewRow());
+  rbPaint();
+  document.getElementById(`rb-in-${_rbRows.length - 1}`)?.focus();
+}
+
+function rbRemoveRow(i) {
+  rbCapture();
+  _rbRows.splice(i, 1);
+  if (!_rbRows.length) _rbRows.push(rbNewRow());
+  rbPaint();
+}
+
+// The roaster typed into after-roasting / after-sorting: stop auto-filling it.
+function rbTouch(i, which) {
+  const r = _rbRows?.[i];
+  if (r) r[which === 'roast' ? 'roastTouched' : 'sortTouched'] = true;
+  recalcRoastYield(i);
+}
+
+// Re-read every item's current quantity before a stock form opens, so the
+// "on hand" figures it shows include changes made on other devices.
+// Quantities only; a failure just keeps the loaded copy.
+async function refreshInventoryQuantities() {
+  const { data, error } = await sb.from('inventory_items').select('id, quantity, updated_at');
+  if (error || !data) return;
+  const byId = new Map(data.map(r => [r.id, r]));
+  (state.inventory || []).forEach(i => { const r = byId.get(i.id); if (r) { i.quantity = Number(r.quantity) || 0; i.updatedAt = r.updated_at; } });
+}
+async function openRoastBatchModal() {
+  await refreshInventoryQuantities();
+  const { greens, roasteds } = rbItems();
   if (greens.length === 0)   { toast('Add a green-bean item (category Coffee — Green Beans) first.', 'error'); return; }
   if (roasteds.length === 0) { toast('Add a roasted item (category Coffee — Roasted) first.', 'error'); return; }
-  const today = todayISO();
-  const branches = SUGGESTED_BRANCHES;
+  _rbRows = [];
+  _rbRows.push(rbNewRow());
 
   const form = `
     <div class="space-y-4">
       <div class="bg-amber-50 border border-amber-100 rounded-xl p-3 text-xs text-amber-800">
-        ${icon('cash','w-4 h-4 inline')} A batch records three weights — green in, after roasting, and after sorting (defect beans excluded). Only the <strong>sorted</strong> weight lands on the shelf. A serial number is generated for the batch — beans with a serial prefix get their own sequence (e.g. EG-0001), others use the shared RB- sequence. Write it on the bags for complaint traceability.
+        ${icon('cash','w-4 h-4 inline')} Add as many batches as you like — they're all logged on the same date and branch, in one save. Each batch records three weights — green in, after roasting (defaults to 85% of green), and after sorting (defect beans excluded). Only the <strong>sorted</strong> weight lands on the shelf. Every batch gets its own serial number — beans with a serial prefix get their own sequence (e.g. EG-0001), others use the shared RB- sequence. Write it on the bags for complaint traceability.
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
-          <label class="label">Green bean (in)</label>
-          <select id="rb-green" class="input">
-            ${greens.map(i => `<option value="${i.id}">${escapeHTML(i.name)}${i.serialPrefix ? ` [${escapeHTML(i.serialPrefix)}-]` : ''} (${Number(i.quantity).toLocaleString(undefined,{maximumFractionDigits:2})} ${escapeHTML(i.unit||'units')} on hand)</option>`).join('')}
-          </select>
-        </div>
-        <div>
-          <label class="label">Roasted bean (out)</label>
-          <select id="rb-roasted" class="input">
-            ${roasteds.map(i => `<option value="${i.id}">${escapeHTML(i.name)} (${Number(i.quantity).toLocaleString(undefined,{maximumFractionDigits:2})} ${escapeHTML(i.unit||'units')} on shelf)</option>`).join('')}
-          </select>
-        </div>
-        <div>
-          <label class="label">Green in (kg)</label>
-          <input id="rb-in" type="number" min="0" step="0.01" class="input" placeholder="0.00" oninput="recalcRoastYield()">
-        </div>
-        <div>
-          <label class="label">After roasting (kg)</label>
-          <input id="rb-roasted-kg" type="number" min="0" step="0.01" class="input" placeholder="0.00" oninput="recalcRoastYield()">
-          <div class="text-[10px] text-slate-500 mt-1">Weight off the roaster, before sorting. Defaults to <span id="rb-suggest-pct">85%</span> of green; edit if different.</div>
-        </div>
-        <div>
-          <label class="label">After sorting (kg)</label>
-          <input id="rb-sorted-kg" type="number" min="0" step="0.01" class="input" placeholder="0.00" oninput="recalcRoastYield()">
-          <div class="text-[10px] text-slate-500 mt-1">What's left after excluding defects — this is what goes on the shelf.</div>
-        </div>
-        <div>
           <label class="label">Date</label>
-          <input id="rb-date" type="date" class="input" value="${today}">
+          <input id="rb-date" type="date" class="input" value="${todayISO()}">
         </div>
         <div>
           <label class="label">Branch (optional)</label>
           <select id="rb-branch" class="input">
             <option value="">— Any —</option>
-            ${branches.map(b => `<option value="${escapeHTML(b)}">${escapeHTML(b)}</option>`).join('')}
+            ${SUGGESTED_BRANCHES.map(b => `<option value="${escapeHTML(b)}">${escapeHTML(b)}</option>`).join('')}
           </select>
         </div>
-        <div class="md:col-span-2">
-          <label class="label">Notes (optional)</label>
-          <textarea id="rb-notes" class="input" rows="2" placeholder="batch ID, roast profile, observations..."></textarea>
-        </div>
       </div>
-      <div id="rb-yield" class="bg-slate-50 rounded-xl p-3 text-sm text-slate-700">Roast loss / sorting loss / final yield: <span class="font-semibold">—</span></div>
+      <div>
+        <div class="flex items-center justify-between mb-1 gap-2">
+          <span class="label !mb-0">Batches <span id="rb-count" class="text-slate-400 font-normal"></span></span>
+          <button type="button" onclick="rbAddRow()" class="btn btn-ghost btn-sm">${icon('plus', 'w-4 h-4')} Add batch</button>
+        </div>
+        <div id="rb-rows" class="space-y-2"></div>
+      </div>
+      <div>
+        <label class="label">Notes (optional)</label>
+        <textarea id="rb-notes" class="input" rows="2" placeholder="roast profile, observations... (added to every batch)"></textarea>
+      </div>
     </div>
   `;
-  openModal('Log roast batch', form, async () => {
-    const greenId   = $('#rb-green').value;
-    const roastedId = $('#rb-roasted').value;
-    const greenIn   = parseFloat($('#rb-in').value);
-    const roastedKg = parseFloat($('#rb-roasted-kg').value);
-    const sortedKg  = parseFloat($('#rb-sorted-kg').value);
-    const date      = $('#rb-date').value;
-    const branch    = $('#rb-branch').value;
-    const notes     = $('#rb-notes').value.trim();
-    if (!greenId || !roastedId)              { toast('Pick both items', 'error');      return false; }
-    if (greenId === roastedId)               { toast('Green and roasted must be different items', 'error'); return false; }
-    if (isNaN(greenIn) || greenIn <= 0)      { toast('Enter green-in kg', 'error');    return false; }
-    if (isNaN(roastedKg) || roastedKg <= 0)  { toast('Enter the after-roasting kg', 'error'); return false; }
-    if (isNaN(sortedKg) || sortedKg < 0)     { toast('Enter the after-sorting kg', 'error');  return false; }
-    if (roastedKg > greenIn)                 { toast('After-roasting weight cannot exceed green in — beans lose weight in the roaster', 'error'); return false; }
-    if (sortedKg > roastedKg)                { toast('After-sorting weight cannot exceed the after-roasting weight', 'error'); return false; }
-    const result = await logRoastBatch(greenId, roastedId,
-      { greenInKg: greenIn, roastedKg, sortedKg },
-      { occurredAt: date, branch: branch || null, notes });
-    if (!result) return false;
-    render();
-    const finalPct = Math.round(sortedKg / greenIn * 100);
-    toast(`Batch ${rbSerial(result.batch)} logged — ${finalPct}% final yield, ${sortedKg.toFixed(2)} kg to the shelf. Write ${rbSerial(result.batch)} on the bags.`, 'success');
-    return true;
-  }, { saveLabel: 'Log roast' });
-
-  // Auto-suggest roasted-out as 85% of green-in when user types into rb-in.
-  setTimeout(() => recalcRoastYield(), 0);
+  openModal('Log roast batch', form, onRoastBatchSave, { saveLabel: 'Log roast' });
+  setTimeout(rbPaint, 0);
 }
 
-function recalcRoastYield() {
-  const inEl     = document.getElementById('rb-in');
-  const roastEl  = document.getElementById('rb-roasted-kg');
-  const sortEl   = document.getElementById('rb-sorted-kg');
-  const yEl      = document.getElementById('rb-yield');
-  if (!inEl || !roastEl || !sortEl || !yEl) return;
-  const green = parseFloat(inEl.value) || 0;
-  // Suggest 85% of green if user hasn't filled roasted yet.
-  if (green > 0 && (!roastEl.value || roastEl.dataset.userTouched !== '1')) {
-    if (document.activeElement !== roastEl) {
-      roastEl.value = (green * 0.85).toFixed(2);
-    }
+async function onRoastBatchSave() {
+  rbCapture();
+  const date   = $('#rb-date').value;
+  const branch = $('#rb-branch').value;
+  const notes  = $('#rb-notes').value.trim();
+  const { greens, roasteds } = rbItems();
+
+  const lines = [];
+  for (const [n, r] of _rbRows.entries()) {
+    if (!String(r.greenIn || '').trim()) continue; // line never filled in
+    const g = greens.find(x => x.id === r.greenId);
+    const ro = roasteds.find(x => x.id === r.roastedId);
+    const tag = `Batch ${n + 1}${g ? ` (${g.name})` : ''}`;
+    if (!g || !ro)                           { toast(`${tag}: pick both items`, 'error'); return false; }
+    const greenIn = dcNum(r.greenIn), roastedKg = dcNum(r.roastedKg), sortedKg = dcNum(r.sortedKg);
+    if (isNaN(greenIn) || greenIn <= 0)      { toast(`${tag}: enter green-in kg`, 'error'); return false; }
+    if (isNaN(roastedKg) || roastedKg <= 0)  { toast(`${tag}: enter the after-roasting kg`, 'error'); return false; }
+    if (sortedKg == null || isNaN(sortedKg) || sortedKg < 0) { toast(`${tag}: enter the after-sorting kg`, 'error'); return false; }
+    if (roastedKg > greenIn)                 { toast(`${tag}: after-roasting weight cannot exceed green in — beans lose weight in the roaster`, 'error'); return false; }
+    if (sortedKg > roastedKg)                { toast(`${tag}: after-sorting weight cannot exceed the after-roasting weight`, 'error'); return false; }
+    lines.push({ row: r, greenIn, roastedKg, sortedKg });
   }
-  roastEl.addEventListener('input', () => { roastEl.dataset.userTouched = '1'; }, { once: true });
-  const roasted = parseFloat(roastEl.value) || 0;
-  // Sorted defaults to the roasted weight until touched — "no beans excluded"
-  // is the neutral assumption; the roaster overwrites with the real number.
-  if (roasted > 0 && (!sortEl.value || sortEl.dataset.userTouched !== '1')) {
-    if (document.activeElement !== sortEl) {
-      sortEl.value = roasted.toFixed(2);
-    }
+  if (!lines.length) { toast('Enter the green-in kg for at least one batch', 'error'); return false; }
+
+  const failed = [], serials = [];
+  let shelfKg = 0;
+  for (const line of lines) {
+    const result = await logRoastBatch(line.row.greenId, line.row.roastedId,
+      { greenInKg: line.greenIn, roastedKg: line.roastedKg, sortedKg: line.sortedKg },
+      { occurredAt: date, branch: branch || null, notes });
+    if (!result) { failed.push(line.row); continue; }
+    serials.push(rbSerial(result.batch));
+    shelfKg += line.sortedKg;
   }
-  sortEl.addEventListener('input', () => { sortEl.dataset.userTouched = '1'; }, { once: true });
-  const sorted = parseFloat(sortEl.value) || 0;
+
+  render();
+  const ok = serials.length ? `${serials.length} batch${serials.length === 1 ? '' : 'es'} logged (${serials.join(', ')}) — ${shelfKg.toFixed(2)} kg to the shelf.` : '';
+  if (failed.length) {
+    _rbRows = failed; // keep only what didn't go through, to fix and retry
+    rbPaint();
+    toast(`${ok} ${failed.length} batch${failed.length === 1 ? '' : 'es'} not saved — check the green stock on hand.`.trim(), 'error');
+    return false;
+  }
+  toast(`${ok} Write the serial${serials.length === 1 ? '' : 's'} on the bags.`, 'success');
+  return true;
+}
+
+// Per-line auto-fill + yield hint. After-roasting suggests 85% of green and
+// after-sorting mirrors after-roasting, until the roaster types in them.
+function recalcRoastYield(i) {
+  const inEl    = document.getElementById(`rb-in-${i}`);
+  const roastEl = document.getElementById(`rb-roasted-kg-${i}`);
+  const sortEl  = document.getElementById(`rb-sorted-kg-${i}`);
+  const yEl     = document.getElementById(`rb-yield-${i}`);
+  const row     = _rbRows?.[i];
+  if (!inEl || !roastEl || !sortEl || !yEl || !row) return;
+  const green = dcNum(inEl.value) || 0;
+  if (green > 0 && !row.roastTouched && document.activeElement !== roastEl) roastEl.value = (green * 0.85).toFixed(2);
+  const roasted = dcNum(roastEl.value) || 0;
+  if (roasted > 0 && !row.sortTouched && document.activeElement !== sortEl) sortEl.value = roasted.toFixed(2);
+  const sorted = dcNum(sortEl.value) || 0;
   if (green > 0 && roasted > 0) {
     const roastLoss = ((green - roasted) / green) * 100;
-    const sortLoss  = roasted > 0 ? ((roasted - sorted) / roasted) * 100 : 0;
+    const sortLoss  = ((roasted - sorted) / roasted) * 100;
     const finalPct  = (sorted / green) * 100;
     yEl.innerHTML = `
       Roast loss <span class="font-semibold">${roastLoss.toFixed(1)}%</span> (${(green - roasted).toFixed(2)} kg)
@@ -25391,6 +25907,26 @@ let _tfRows = null;
 const TRANSFER_ORIGIN = 'ROASTERY';
 const TRANSFER_DESTINATIONS = ['KHOBAR', 'RAYYAN', 'FAISALIYAH'];
 
+// True once block 125 has added inventory_items.moves_with_item_id.
+const hasMovesWithCol = () => (state.inventory || []).some(i => i.movesWithItemId !== undefined);
+// Items that leave with every transfer of `itemId` (e.g. a drip box's
+// sachets), with how many go per 1 of it.
+function transferCompanions(itemId) {
+  return (state.inventory || []).filter(c => c.id !== itemId && c.movesWithItemId === itemId && Number(c.movesWithQty) > 0);
+}
+// Empty packaging bags used per bag sent: a 250 g / 125 g / 2.5 kg line takes
+// one matching empty bag (Packaged items "250GR", "125 GR", "2.5 KG BAG")
+// off stock per piece. Matched by name so it needs no setup.
+const TRANSFER_PACKAGING = {
+  '250':  /^\s*250\s*g(r|m|rams?)?\s*(bags?)?\s*$/i,
+  '125':  /^\s*125\s*g(r|m|rams?)?\s*(bags?)?\s*$/i,
+  '2500': /^\s*2[.,]5\s*kg\s*(bags?)?\s*$/i,
+};
+function transferPackagingItem(pack) {
+  const re = TRANSFER_PACKAGING[pack];
+  if (!re) return null;
+  return (state.inventory || []).find(i => i.category === 'retail_packaged' && re.test(i.name || '')) || null;
+}
 const tfItems = () => (state.inventory || []).slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''));
 
 function tfRowHTML(row, i, items) {
@@ -25411,6 +25947,7 @@ function tfRowHTML(row, i, items) {
           <option value="loose" ${row.pack === 'loose' ? 'selected' : ''}>loose (${escapeHTML(unit)})</option>
           <option value="250" ${row.pack === '250' ? 'selected' : ''}>250 g bags (pieces)</option>
           <option value="125" ${row.pack === '125' ? 'selected' : ''}>125 g bags (pieces)</option>
+          <option value="2500" ${row.pack === '2500' ? 'selected' : ''}>2.5 kg bags (pieces)</option>
         </select>
       </div>
       <div class="col-span-5 md:col-span-2">
@@ -25476,14 +26013,21 @@ function onTransferRecalc(i) {
   if (!eq) return;
   const pack = document.getElementById(`tf-pack-${i}`)?.value;
   const qty = dcNum(document.getElementById(`tf-qty-${i}`)?.value);
-  if (!qty || qty <= 0 || pack === 'loose') { eq.textContent = ''; return; }
-  const it = inventoryItemById(document.getElementById(`tf-item-${i}`)?.value);
+  const itemId = document.getElementById(`tf-item-${i}`)?.value;
+  const bagItem = qty > 0 ? transferPackagingItem(pack) : null;
+  const comp = (qty > 0) ? [
+    ...transferCompanions(itemId).map(c => `+ ${+(qty * c.movesWithQty).toFixed(2)} ${c.name}`),
+    ...(bagItem ? [`+ ${+qty} empty ${bagItem.name}`] : []),
+  ].join(' · ') : '';
+  if (!qty || qty <= 0 || pack === 'loose') { eq.textContent = comp; return; }
+  const it = inventoryItemById(itemId);
   const stock = transferStockQty(it, pack, qty);
   const off = stock === qty ? '' : ` · ${+stock.toFixed(3)} ${it?.unit || 'kg'} off stock`;
-  eq.textContent = `${+qty} ${+qty === 1 ? 'piece' : 'pieces'} of ${pack}g each${off}`;
+  eq.textContent = `${+qty} ${+qty === 1 ? 'piece' : 'pieces'} of ${pack === '2500' ? '2.5 kg' : pack + 'g'} each${off}` + (comp ? ` · ${comp}` : '');
 }
 
-function openTransferModal() {
+async function openTransferModal() {
+  await refreshInventoryQuantities();
   const items = tfItems();
   if (items.length === 0) { toast('Add an inventory item first.', 'error'); return; }
   _tfRows = [{ itemId: items[0].id, pack: 'loose', qty: '' }];
@@ -25550,9 +26094,33 @@ async function onTransferSave() {
   const me = currentEmployee();
   const failed = [];
   let posted = 0;
+  const lineItemIds = new Set(lines.map(l => l.it.id));
+  const compDone = [], compShort = [];
   for (const line of lines) {
     const m = await logTransfer(line.it.id, line.qty, line.sourceBranch, toB, { occurredAt: date, pack: line.pack, notes });
     if (!m) { failed.push(line.row); continue; }
+    // Companion stock (e.g. sachets with a drip box) leaves too — unless it's
+    // already its own line in this transfer, so it isn't taken off twice.
+    for (const c of transferCompanions(line.it.id)) {
+      if (lineItemIds.has(c.id)) continue;
+      const cQty = +(line.qty * c.movesWithQty).toFixed(2);
+      if ((Number(c.quantity) || 0) < cQty) compShort.push(c.name);
+      const cm = await logInventoryMovement(c.id, -cQty, {
+        type: 'transfer', branch: line.sourceBranch || null, occurredAt: date,
+        notes: composeTransferNote(toB, 'loose', cQty, [`with ${+line.qty} × ${line.it.name}`, notes].filter(Boolean).join(' · ')),
+      });
+      if (cm) compDone.push(`${cQty} ${c.name}`);
+    }
+    // Empty bags the coffee went out in (250 g / 125 g / 2.5 kg pieces).
+    const bag = transferPackagingItem(line.pack);
+    if (bag && !lineItemIds.has(bag.id)) {
+      if ((Number(bag.quantity) || 0) < line.qty) compShort.push(bag.name);
+      const bm = await logInventoryMovement(bag.id, -line.qty, {
+        type: 'transfer', branch: line.sourceBranch || null, occurredAt: date,
+        notes: composeTransferNote(toB, 'loose', line.qty, [`bags for ${+line.qty} × ${line.pack === '2500' ? '2.5 kg' : line.pack + 'g'} ${line.it.name}`, notes].filter(Boolean).join(' · ')),
+      });
+      if (bm) compDone.push(`${+line.qty} ${bag.name}`);
+    }
     // If this bean+pack is mapped to a daily-count item, drop a pending
     // "incoming" for the destination branch to confirm during its count.
     const dcItemId = line.it.dcMap && typeof line.it.dcMap === 'object' ? line.it.dcMap[line.pack] : null;
@@ -25571,12 +26139,16 @@ async function onTransferSave() {
 
   render();
   const okCount = lines.length - failed.length;
-  const tail = posted ? ` · ${posted} pending in ${toB}'s daily count` : '';
+  const tail = (posted ? ` · ${posted} pending in ${toB}'s daily count` : '') + (compDone.length ? ` · also out: ${compDone.join(', ')}` : '');
   if (failed.length) {
     _tfRows = failed; // keep only what didn't go through, to fix and retry
     tfPaint();
     toast(`${okCount} of ${lines.length} logged → ${toB}${tail}. ${failed.length} left — check the stock on hand.`, 'error');
     return false;
+  }
+  if (compShort.length) {
+    toast(`${okCount} transfer${okCount === 1 ? '' : 's'} logged → ${toB}${tail}. Not enough ${compShort.join(', ')} on hand — taken down to 0; recount it in the weekly packaged count.`, 'error');
+    return true;
   }
   toast(`${okCount} transfer${okCount === 1 ? '' : 's'} logged → ${toB}${tail}`, 'success');
   return true;
@@ -25643,15 +26215,25 @@ async function deleteInventoryMovement(movementId) {
     state.incomingTransfers = (state.incomingTransfers||[]).filter(x => x.id !== linked.id);
   }
 
-  const restoredQty = Math.max(0, Number(it.quantity) - Number(m.qtyDelta));
-
-  const mDel = await sb.from('inventory_movements').delete().eq('id', movementId);
-  if (mDel.error) { toast(mDel.error.message, 'error'); return; }
-  const qUpd = await sb.from('inventory_items').update({ quantity: restoredQty }).eq('id', it.id).select().single();
-  if (qUpd.error) {
-    toast('Movement deleted, but quantity update failed: ' + qUpd.error.message, 'error');
-  } else {
-    Object.assign(it, mapInventoryItemFromDb(qUpd.data));
+  // Block 127: the database deletes the movement and puts the stock back in
+  // one step, from the real current quantity. Old path until it's run.
+  let viaRpc = false;
+  if (!_invRpcMissing) {
+    const { data, error } = await sb.rpc('delete_inventory_movement', { p_movement_id: movementId });
+    if (!error) { viaRpc = true; if (data && data.item) Object.assign(it, mapInventoryItemFromDb(data.item)); }
+    else if (error.code === 'PGRST202' || /could not find the function|does not exist/i.test(error.message || '')) _invRpcMissing = true;
+    else { toast(humanizeError(error), 'error'); return; }
+  }
+  if (!viaRpc) {
+    const restoredQty = Math.max(0, Number(it.quantity) - Number(m.qtyDelta));
+    const mDel = await sb.from('inventory_movements').delete().eq('id', movementId);
+    if (mDel.error) { toast(mDel.error.message, 'error'); return; }
+    const qUpd = await sb.from('inventory_items').update({ quantity: restoredQty }).eq('id', it.id).select().single();
+    if (qUpd.error) {
+      toast('Movement deleted, but quantity update failed: ' + qUpd.error.message, 'error');
+    } else {
+      Object.assign(it, mapInventoryItemFromDb(qUpd.data));
+    }
   }
   state.inventoryMovements = state.inventoryMovements.filter(x => x.id !== movementId);
   if (m.type === 'transfer') delete state.beanTransfersCache[(m.occurredAt || '').slice(0,7)];
@@ -26504,7 +27086,8 @@ function renderRoasterBatchesSection() {
 // corrects the live quantity AND leaves a dated audit row in the item's
 // history — that ledger IS the daily tracking record (no separate table).
 // Unchanged rows write nothing, so re-counting is idempotent.
-function openShelfCountModal() {
+async function openShelfCountModal() {
+  await refreshInventoryQuantities();
   const shelf = (state.inventory || [])
     .filter(i => i.category === 'beans_roast')
     .sort((a,b) => (a.name||'').localeCompare(b.name||''));
@@ -26554,11 +27137,10 @@ function openShelfCountModal() {
       if (!el || el.value === '') continue;
       const counted = parseFloat(el.value);
       if (isNaN(counted) || counted < 0) continue;
-      const delta = counted - (Number(it.quantity) || 0);
-      if (delta === 0) continue;
-      const m = await logInventoryMovement(it.id, delta, {
+      if (counted === (Number(it.quantity) || 0)) continue;
+      const m = await logInventoryMovement(it.id, 0, {
         type: 'count', occurredAt: today, branch: it.branch || null,
-        notes: 'Daily shelf count',
+        notes: 'Daily shelf count', setTo: counted,
       });
       if (m) changed++; else failed++;
     }
@@ -26574,7 +27156,8 @@ function openShelfCountModal() {
 // daily shelf count but writes the counted figure as the item's on-hand so the
 // roaster's packaged stock stays connected to the general inventory. Each save
 // is a 'count' movement dated today, so the weekly history lives in the ledger.
-function openPackagedCountModal() {
+async function openPackagedCountModal() {
+  await refreshInventoryQuantities();
   const packaged = (state.inventory || [])
     .filter(i => i.category === 'retail_packaged')
     .sort((a,b) => (a.name||'').localeCompare(b.name||''));
@@ -26619,11 +27202,10 @@ function openPackagedCountModal() {
       if (!el || el.value === '') continue;
       const counted = parseFloat(el.value);
       if (isNaN(counted) || counted < 0) continue;
-      const delta = counted - (Number(it.quantity) || 0);
-      if (delta === 0) continue;
-      const m = await logInventoryMovement(it.id, delta, {
+      if (counted === (Number(it.quantity) || 0)) continue;
+      const m = await logInventoryMovement(it.id, 0, {
         type: 'count', occurredAt: today, branch: it.branch || null,
-        notes: 'Weekly packaged count',
+        notes: 'Weekly packaged count', setTo: counted,
       });
       if (m) changed++; else failed++;
     }
@@ -26987,27 +27569,12 @@ function renderHeadBaristaDashboard() {
       </div>
     </div>
 
-    <!-- Personal: today + leave balance -->
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-3 mb-5">
+    <!-- Personal: today -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
       <div class="md:col-span-1 bg-white rounded-2xl shadow-card p-4">
         <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Today</div>
         <div class="font-display text-lg font-semibold text-slate-900 mt-1">${escapeHTML(statusText)}</div>
         <div class="text-xs text-slate-500 mt-1">${escapeHTML(statusSub)}</div>
-      </div>
-      <div class="bg-white rounded-2xl shadow-card p-4">
-        <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Annual leave</div>
-        <div class="font-display text-2xl font-semibold text-slate-900 mt-1">${balances.annual||0}</div>
-        <div class="text-xs text-slate-500 mt-1">days remaining</div>
-      </div>
-      <div class="bg-white rounded-2xl shadow-card p-4">
-        <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Sick leave</div>
-        <div class="font-display text-2xl font-semibold text-slate-900 mt-1">${balances.sick||0}</div>
-        <div class="text-xs text-slate-500 mt-1">days remaining</div>
-      </div>
-      <div class="bg-white rounded-2xl shadow-card p-4">
-        <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Personal leave</div>
-        <div class="font-display text-2xl font-semibold text-slate-900 mt-1">${balances.personal||0}</div>
-        <div class="text-xs text-slate-500 mt-1">days remaining</div>
       </div>
     </div>
 
@@ -27213,25 +27780,6 @@ function renderBaristaDashboard() {
         <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">This week</div>
         <div class="font-display text-2xl font-semibold text-slate-900 mt-1">${weekHours} hrs</div>
         <div class="text-sm text-slate-500 mt-1">${weekDays} day${weekDays===1?'':'s'} present</div>
-      </div>
-    </div>
-
-    <!-- Leave balance -->
-    <div class="grid grid-cols-3 gap-3 mb-6">
-      <div class="bg-white rounded-2xl shadow-card p-4">
-        <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Annual leave</div>
-        <div class="font-display text-2xl font-semibold text-slate-900 mt-1">${balances.annual||0}</div>
-        <div class="text-xs text-slate-500">days remaining</div>
-      </div>
-      <div class="bg-white rounded-2xl shadow-card p-4">
-        <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Sick leave</div>
-        <div class="font-display text-2xl font-semibold text-slate-900 mt-1">${balances.sick||0}</div>
-        <div class="text-xs text-slate-500">days remaining</div>
-      </div>
-      <div class="bg-white rounded-2xl shadow-card p-4">
-        <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Personal leave</div>
-        <div class="font-display text-2xl font-semibold text-slate-900 mt-1">${balances.personal||0}</div>
-        <div class="text-xs text-slate-500">days remaining</div>
       </div>
     </div>
 
@@ -28335,6 +28883,7 @@ function closeModal() {
   // Reset transient form state so it can't bleed into the next modal.
   _taskDetailId = null;
   _tfRows = null;
+  _rbRows = null;
   if (typeof _pendingPhoto !== 'undefined')  _pendingPhoto = null;
   if (typeof _archiveFile !== 'undefined')   _archiveFile = null;
   if (typeof _travelFile !== 'undefined')    _travelFile = null;
@@ -29346,7 +29895,7 @@ async function printInvMonthReport(branch, ym){
     <p class="doc-intro">End-of-month inventory summary for ${escapeHTML(r.branch)}: consumption, products sold, waste, actual-vs-theoretical variance, and staff/owner usage. Generated from ${r.closedCount} closed shift(s) across ${r.daysWithData} day(s).</p>
     <div class="tiles">
       ${tile('Shifts closed', r.closedCount, `${r.shiftCount} total`)}
-      ${tile('Products sold', r.totalFoodics, 'product mix')}
+      ${tile('Products sold', r.totalFoodics, 'whole-day product mix')}
       ${tile('Consumed', Math.round(r.totalConsumed*100)/100, 'units (all items)')}
       ${tile('Total waste', `${Math.round(r.waste.total)} g`, r.waste.pct!=null?`${r.waste.pct}% of coffee`:'')}
     </div>
@@ -29475,7 +30024,7 @@ function invBuildDashboardHTML(branch){
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
       ${invStatCard("Today's shifts", `${d.openCount}`, `${d.openCount} open · ${[d.morning,d.evening].filter(s=>s&&s.status==='closed').length} closed`)}
       ${invStatCard('Needs ordering', `${d.lowList.length}`, `low or out of stock`)}
-      ${invStatCard('Products sold', `${d.foodicsToday}`, `today (product mix)`)}
+      ${invStatCard('Products sold', `${d.foodicsToday}`, `whole day · from the evening product mix`)}
       ${invStatCard('Consumed today', `${Math.round(d.consumedToday*100)/100}`, `units used today`)}
     </div>
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
@@ -29484,7 +30033,8 @@ function invBuildDashboardHTML(branch){
         <div class="relative h-56"><canvas id="invConsumptionChart"></canvas></div>
       </div>
       <div class="bg-white rounded-2xl shadow-card p-4">
-        <div class="text-sm font-semibold text-slate-800 mb-2">${escapeHTML(t('fl_products_sold'))}</div>
+        <div class="text-sm font-semibold text-slate-800">${escapeHTML(t('fl_products_sold'))}</div>
+        <div class="text-[11px] text-slate-500 mb-2">${escapeHTML(t('fl_mix_whole_day_note'))}</div>
         <div class="relative h-56"><canvas id="invFoodicsChart"></canvas></div>
       </div>
     </div>
@@ -29514,6 +30064,7 @@ function invBuildDashboardHTML(branch){
         <span class="text-[11px] text-slate-400">actual − theoretical · <span class="text-rose-600 font-medium">+ over</span> / <span class="text-amber-600 font-medium">− under</span></span>
       </div>
       <div class="text-xs text-slate-500 mb-2"><span class="font-medium text-slate-600">${escapeHTML(t('fl_actual'))}</span> = opening + received − closing. <span class="font-medium text-slate-600">${escapeHTML(t('fl_theoretical'))}</span> = cups sold × recipe dose. The gap (in grams) is your waste / shrinkage / miscount signal — cross-check it against the waste log below.</div>
+      ${d.foodicsToday ? '' : `<div class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-2">${icon('clock','w-3.5 h-3.5 inline')} ${escapeHTML(t('fl_mix_pending_note'))}</div>`}
       <table class="w-full text-sm">
         <thead><tr class="text-[10px] uppercase tracking-wider text-slate-400 text-left">
           <th class="py-1 pr-3 font-semibold">${escapeHTML(t('fl_item'))}</th>
@@ -29586,6 +30137,9 @@ function invBuildDashboardHTML(branch){
 function invShiftCardHTML(branch, shift){
   const today = todayISO();
   const s = invFindShift(branch, today, shift);
+  // Foodics' product report can't split the day by shift, so the whole day's
+  // product mix is entered once, on the evening shift (see invRenderProductMix).
+  const hasMix = shift === 'evening';
   let body, actions;
   if (!s){
     body = `<div class="text-sm text-slate-500">${escapeHTML(t('fl_not_started'))}</div>`;
@@ -29595,15 +30149,15 @@ function invShiftCardHTML(branch, shift){
     body = `<div class="text-sm text-slate-600">${escapeHTML(t('fl_opened_by'))}<span class="font-medium text-slate-800">${escapeHTML(s.openedByName||'—')}</span></div>
             <div class="text-xs text-slate-400 mt-0.5">${s.counts.filter(c=>c.openingQty!=null).length} items have an opening count</div>`;
     actions = `<button onclick="invGoEntry('${shift}','close')" class="btn btn-primary btn-sm">${escapeHTML(t('fl_close_shift'))}</button>
-               <button onclick="invGoMix('${shift}')" class="btn btn-ghost btn-sm">${escapeHTML(t('fl_product_mix'))}</button>
+               ${hasMix ? `<button onclick="invGoMix('${shift}')" class="btn btn-ghost btn-sm">${escapeHTML(t('fl_product_mix'))}</button>` : ''}
                <button onclick="invGoEntry('${shift}','open')" class="btn btn-ghost btn-sm">${escapeHTML(t('fl_edit_opening'))}</button>`;
   } else {
     const consumed = Math.round(s.counts.reduce((a,c)=>a+invConsumed(c),0)*100)/100;
     const mixN = (s.drinkSales||[]).filter(x=>x.qtySold>0).length + (s.counts||[]).filter(c=>c.foodicsQty!=null).length;
     body = `<div class="text-sm text-slate-600">${escapeHTML(t('fl_closed_by'))}<span class="font-medium text-slate-800">${escapeHTML(s.closedByName||'—')}</span></div>
-            <div class="flex gap-4 mt-1 text-xs"><span class="text-slate-500">${escapeHTML(t('fl_product_mix'))}<span class="font-semibold text-slate-800">${mixN||'—'}</span></span><span class="text-slate-500">${escapeHTML(t('fl_consumed'))}<span class="font-semibold text-slate-800">${consumed}</span></span></div>`;
-    actions = `<button onclick="invGoMix('${shift}')" class="btn btn-primary btn-sm">${escapeHTML(t('fl_product_mix'))}</button>
-               <button onclick="invGoEntry('${shift}','close')" class="btn btn-ghost btn-sm">${escapeHTML(t('fl_view_edit_closing'))}</button>`;
+            <div class="flex gap-4 mt-1 text-xs">${hasMix ? `<span class="text-slate-500">${escapeHTML(t('fl_product_mix'))}<span class="font-semibold text-slate-800">${mixN||'—'}</span></span>` : ''}<span class="text-slate-500">${escapeHTML(t('fl_consumed'))}<span class="font-semibold text-slate-800">${consumed}</span></span></div>`;
+    actions = `${hasMix ? `<button onclick="invGoMix('${shift}')" class="btn btn-primary btn-sm">${escapeHTML(t('fl_product_mix'))}</button>` : ''}
+               <button onclick="invGoEntry('${shift}','close')" class="btn ${hasMix ? 'btn-ghost' : 'btn-primary'} btn-sm">${escapeHTML(t('fl_view_edit_closing'))}</button>`;
   }
   return `<div class="bg-white rounded-2xl shadow-card p-5">
     <div class="flex items-center justify-between mb-2">
@@ -29611,6 +30165,7 @@ function invShiftCardHTML(branch, shift){
       ${invShiftPill(shift, s)}
     </div>
     ${body}
+    ${hasMix ? '' : `<div class="text-[11px] text-slate-400 mt-2">${escapeHTML(t('fl_mix_on_evening'))}</div>`}
     <div class="flex flex-wrap gap-2 mt-4">${actions}</div>
   </div>`;
 }
@@ -29633,7 +30188,7 @@ function invRenderBoard(branch){
 
 /* ---- shift entry form (open = opening stock; close = closing + received + Foodics) ---- */
 function invGoEntry(shift, mode){ const s=invUIState(); s.shift=shift; s.entryMode=mode; s.view='entry'; render(); }
-function invGoMix(shift){ const s=invUIState(); s.shift=shift; s.view='mix'; render(); }
+function invGoMix(){ const s=invUIState(); s.shift='evening'; s.view='mix'; render(); }
 function invGoBack(){ const s=invUIState(); s.view='board'; render(); }
 function invRenderEntry(branch){
   const s = invUIState();
@@ -29977,34 +30532,30 @@ function invMorningMix(branch, dateISO){
   return { drinks, items, any: Object.keys(drinks).length + Object.keys(items).length > 0 };
 }
 function invRenderProductMix(branch){
-  const s = invUIState();
   const today = todayISO();
-  const shift = s.shift;
+  const shift = 'evening'; // the whole day's mix lives on the evening shift
   const existing = invFindShift(branch, today, shift);
   const drinkSold = {}; (existing && existing.drinkSales ? existing.drinkSales : []).forEach(d=>{ drinkSold[d.drinkId] = d.qtySold; });
   const itemSold  = {}; (existing && existing.counts ? existing.counts : []).forEach(c=>{ if (c.foodicsQty!=null) itemSold[c.itemId] = c.foodicsQty; });
-  // Evening: show (and edit) the day total, i.e. saved evening + morning.
-  const isEve = shift === 'evening';
-  const morn = isEve ? invMorningMix(branch, today) : { drinks:{}, items:{}, any:false };
-  if (isEve){
-    Object.keys(drinkSold).forEach(k=>{ drinkSold[k] += morn.drinks[k] || 0; });
-    Object.keys(itemSold).forEach(k=>{ itemSold[k] += morn.items[k] || 0; });
-  }
-  const mornHint = v => isEve && v ? ` <span class="text-[11px] text-amber-700">· morning ${escapeHTML(String(v))}</span>` : '';
-  const numRow = (id, name, hint, val, mv) => `
+  // A morning mix saved before the switch to evening-only entry is folded into
+  // the day total shown here; saving moves it onto the evening (invSaveProductMix).
+  const morn = invMorningMix(branch, today);
+  Object.keys(morn.drinks).forEach(k=>{ drinkSold[k] = (drinkSold[k] || 0) + morn.drinks[k]; });
+  Object.keys(morn.items).forEach(k=>{ itemSold[k] = (itemSold[k] || 0) + morn.items[k]; });
+  const numRow = (id, name, hint, val) => `
     <div class="flex items-center justify-between gap-2 py-2 border-b border-slate-50">
-      <div class="text-sm text-slate-800 min-w-0">${escapeHTML(name)}${hint?` <span class="text-[11px] text-slate-400">${escapeHTML(hint)}</span>`:''}${mornHint(mv)}</div>
+      <div class="text-sm text-slate-800 min-w-0">${escapeHTML(name)}${hint?` <span class="text-[11px] text-slate-400">${escapeHTML(hint)}</span>`:''}</div>
       <div class="w-24 shrink-0"><input id="${id}" type="number" inputmode="numeric" step="any" min="0" value="${val!=null?val:''}" class="input w-full text-right py-2" placeholder="0"></div>
     </div>`;
   const drinkSection = INV_DRINK_SERVES.map(sv=>{
     const ds = invDrinksByServe(sv.key);
     if (!ds.length) return '';
-    return `<div class="mb-4"><div class="text-[11px] uppercase tracking-[0.15em] text-brand-700 font-semibold mb-1">${escapeHTML(sv.label)}</div>${ds.map(d=>numRow('pm-drink-'+d.id, d.name, d.gramsPer+'g', drinkSold[d.id], morn.drinks[d.id])).join('')}</div>`;
+    return `<div class="mb-4"><div class="text-[11px] uppercase tracking-[0.15em] text-brand-700 font-semibold mb-1">${escapeHTML(sv.label)}</div>${ds.map(d=>numRow('pm-drink-'+d.id, d.name, d.gramsPer+'g', drinkSold[d.id])).join('')}</div>`;
   }).join('');
   const itemSections = INV_MIX_ITEM_CATS.map(cat=>{
     const its = invActiveItems().filter(i=>i.category===cat.key);
     if (!its.length) return '';
-    return `<div class="mb-4"><div class="text-[11px] uppercase tracking-[0.15em] text-brand-700 font-semibold mb-1">${escapeHTML(cat.label)}</div>${its.map(it=>numRow('pm-item-'+it.id, it.name, it.unit, itemSold[it.id], morn.items[it.id])).join('')}</div>`;
+    return `<div class="mb-4"><div class="text-[11px] uppercase tracking-[0.15em] text-brand-700 font-semibold mb-1">${escapeHTML(cat.label)}</div>${its.map(it=>numRow('pm-item-'+it.id, it.name, it.unit, itemSold[it.id])).join('')}</div>`;
   }).join('');
   const actor = invActor();
   return `
@@ -30013,7 +30564,7 @@ function invRenderProductMix(branch){
       <div class="bg-white rounded-2xl shadow-card p-5">
         <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
           <div>
-            <div class="font-display text-xl font-semibold text-slate-900">Product mix · ${invShiftLabel(shift)} shift</div>
+            <div class="font-display text-xl font-semibold text-slate-900">Product mix · whole day</div>
             <div class="text-xs text-slate-500">${escapeHTML(branch)} · ${escapeHTML(invDayLabel(today))} · ${escapeHTML(actor.name)}</div>
           </div>
           <div class="flex items-center gap-1">
@@ -30023,31 +30574,21 @@ function invRenderProductMix(branch){
           </div>
         </div>
         <div class="bg-brand-50 border border-brand-200 rounded-2xl p-3 mb-4 text-xs text-slate-600">Enter quantities sold per product from the Foodics report. Espresso drinks roll into espresso usage; V60 / sweets / retail are counted per item. Feeds the variance dashboard.</div>
-        ${isEve ? `<div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 mb-4 text-xs text-amber-900"><b>Enter the Foodics numbers exactly as the report shows — the whole day.</b> ${morn.any ? `The morning shift's numbers (shown next to each product) are taken off automatically, so only the evening's sales are saved.` : `No morning product mix is saved for today, so everything entered here counts as evening sales. If the morning shift sold anything, save their product mix first.`}</div>` : ''}
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 mb-4 text-xs text-amber-900"><b>Entered once a day, by the evening shift.</b> Foodics' report doesn't split morning and evening, so enter its numbers exactly as the report shows — the whole day's sales.</div>
         ${drinkSection}
         ${itemSections}
         <div class="flex gap-2 mt-5 sticky bottom-0 bg-white pt-3">
-          <button onclick="invSaveProductMix('${escapeHTML(branch)}','${shift}')" class="btn btn-primary flex-1 py-3 text-base">${escapeHTML(t('fl_save_product_mix'))}</button>
+          <button onclick="invSaveProductMix('${escapeHTML(branch)}')" class="btn btn-primary flex-1 py-3 text-base">${escapeHTML(t('fl_save_product_mix'))}</button>
         </div>
       </div>
     </div>`;
 }
-async function invSaveProductMix(branch, shift){
+async function invSaveProductMix(branch){
   const today = todayISO();
   const actor = invActor();
   const nowISO = new Date().toISOString();
-  // Evening: the inputs hold the Foodics day total — keep only what's above
-  // the morning's saved numbers. A day total below the morning's is a typo
-  // (or a wrong report), so ask before flooring it at 0.
-  const morn = shift === 'evening' ? invMorningMix(branch, today) : null;
-  const shiftQty = (v, mv) => (v==null || !morn) ? v : Math.max(0, Math.round((v - (mv || 0)) * 1000) / 1000);
-  if (morn){
-    const low = [
-      ...invActiveDrinks().map(d=>({ name:d.name, v:invNum('pm-drink-'+d.id), mv:morn.drinks[d.id] })),
-      ...invMixItems().map(it=>({ name:it.name, v:invNum('pm-item-'+it.id), mv:morn.items[it.id] })),
-    ].filter(x=>x.v!=null && x.mv && x.v < x.mv);
-    if (low.length && !confirm(`These are lower than what the morning shift already saved — the Foodics report should show the whole day:\n\n${low.map(x=>`• ${x.name}: entered ${x.v}, morning ${x.mv}`).join('\n')}\n\nSave anyway? Those products will count as 0 for the evening.`)) return;
-  }
+  // The inputs hold the Foodics day total, saved as-is on the evening shift.
+  const shift = 'evening';
   let existing = invFindShift(branch, today, shift);
   let shiftId = existing ? existing.id : null;
   if (!shiftId){
@@ -30059,17 +30600,24 @@ async function invSaveProductMix(branch, shift){
     shiftId = shiftRow.id;
   }
   // Espresso drink sales → replace this shift's rows.
-  const drinkRows = invActiveDrinks().map(d=>({ shift_id:shiftId, drink_id:d.id, qty_sold: shiftQty(invNum('pm-drink-'+d.id), morn && morn.drinks[d.id]) })).filter(r=>r.qty_sold!=null);
+  const drinkRows = invActiveDrinks().map(d=>({ shift_id:shiftId, drink_id:d.id, qty_sold: invNum('pm-drink-'+d.id) })).filter(r=>r.qty_sold!=null);
   await sb.from('inventory_drink_sales').delete().eq('shift_id', shiftId);
   if (drinkRows.length){
     const { error } = await sb.from('inventory_drink_sales').insert(drinkRows);
     if (error){ toast(t('fl_saved_drinks_failed') + error.message, 'error'); }
   }
   // Item sales → foodics_qty on the shift count (preserves opening/closing).
-  const itemRows = invMixItems().map(it=>{ const v = shiftQty(invNum('pm-item-'+it.id), morn && morn.items[it.id]); return v==null ? null : { shift_id:shiftId, item_id:it.id, foodics_qty:v }; }).filter(Boolean);
+  const itemRows = invMixItems().map(it=>{ const v = invNum('pm-item-'+it.id); return v==null ? null : { shift_id:shiftId, item_id:it.id, foodics_qty:v }; }).filter(Boolean);
   if (itemRows.length){
     const { error } = await sb.from('inventory_shift_counts').upsert(itemRows, { onConflict:'shift_id,item_id' });
     if (error){ toast(t('fl_saved_items_failed') + error.message, 'error'); }
+  }
+  // A morning mix saved before evening-only entry is now part of the day total
+  // above — clear it so the day isn't counted twice.
+  const mornShift = invFindShift(branch, today, 'morning');
+  if (mornShift && invMorningMix(branch, today).any){
+    await sb.from('inventory_drink_sales').delete().eq('shift_id', mornShift.id);
+    await sb.from('inventory_shift_counts').update({ foodics_qty:null }).eq('shift_id', mornShift.id).not('foodics_qty', 'is', null);
   }
   toast(t('fl_product_mix_saved'), 'success');
   const s = invUIState(); s.view = 'board';
@@ -30094,7 +30642,7 @@ function invPrintProductMix(branch, shift){
   }).join('');
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Product Mix</title>
     <style>body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#1e293b;padding:24px;}h1{font-size:20px;margin:0 0 2px;}.sub{color:#64748b;font-size:12px;margin-bottom:8px;}h3{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:#871e2d;margin:16px 0 4px;}table{width:100%;border-collapse:collapse;}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e2e8f0;font-size:13px;}.r{text-align:right;width:90px;}th{font-size:10px;text-transform:uppercase;color:#94a3b8;}</style></head>
-    <body><h1>Product Mix — ${escapeHTML(branch)}</h1><div class="sub">${invShiftLabel(shift)} shift · ${escapeHTML(invDayLabel(today))} · quantities sold per Foodics</div>
+    <body><h1>Product Mix — ${escapeHTML(branch)}</h1><div class="sub">Whole day · ${escapeHTML(invDayLabel(today))} · quantities sold per Foodics</div>
     ${drinkSecs}${itemSecs}</body></html>`;
   openPrintWindow(html);
 }
