@@ -180,6 +180,13 @@
     body.sidebar-open .app-sidebar { transform: translateX(0); }
     .topbar-search { display: none !important; }
     .stat-card-caption { display: none; }
+    /* iPhone zooms the whole page in when a text field under 16px gets
+       focus (e.g. the 14px login inputs) and doesn't zoom back out, which
+       left the app ~14% too big and cut off on the right. 16px on phones
+       stops that zoom. */
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea {
+      font-size: 16px !important;
+    }
   }
 
   @media print {
@@ -1490,6 +1497,13 @@ function dayNames() { return state.settings.lang === 'ar' ? DAY_NAMES_AR : DAY_N
 const IS_NATIVE_APP = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function'
   && window.Capacitor.isNativePlatform());
 const APP_WEB_URL = 'https://app.hasadco.sa/';
+// In the iOS app, also lock the page scale: iOS otherwise zooms in when a
+// small text field gets focus and stays zoomed. (Pinch-zoom is already off in
+// the app's web view; websites keep normal zoom.)
+if (IS_NATIVE_APP) {
+  const vp = document.querySelector('meta[name="viewport"]');
+  if (vp) vp.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no');
+}
 // Links that leave the app (password-reset / invite emails, the public job
 // application link) must point at the website: inside the app the page's own
 // address is capacitor://localhost, which nobody else can open.
